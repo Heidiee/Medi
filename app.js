@@ -17,13 +17,26 @@ const medications = [
   { id: "loestrin", name: "Loestrin 1/20", dose: "28-day pack", detail: "Birth control · combination", image: "med-loestrin", refill: "Brand only", type: "brand", category: "Birth Control" },
 ];
 
+const medicationDetailItems = [
+  { id: "escitalopram", subtitle: "5-20 mg" },
+  { id: "sertraline", subtitle: "Generic Zoloft · SSRI" },
+  { id: "concerta", subtitle: "5-20 mg" },
+];
+
 const state = {
   screen: "signin",
   selectedMedication: medications[0],
   selectedCategory: "All",
   search: "",
   dose: "50 mg",
-  times: new Set(["Morning"]),
+  times: new Set(["9 AM", "11 AM", "3 PM"]),
+  activeMedicationDetail: "sertraline",
+  medicationDetails: {
+    escitalopram: { dose: "10 mg", times: new Set(["9 AM", "11 AM", "3 PM"]), refill: "6 months" },
+    sertraline: { dose: "50 mg", times: new Set(["9 AM", "11 AM", "3 PM"]), refill: "6 months" },
+    concerta: { dose: "36 mg", times: new Set(["9 AM"]), refill: "6 months" },
+  },
+  detailTimeMenuOpen: true,
   trackSymptoms: true,
   refillType: "Pharmacist",
   bottleCount: 25,
@@ -34,7 +47,11 @@ const state = {
     { ...medications[2], prescribedDose: "36 mg", time: "Morning", days: 6 },
     { ...medications[3], prescribedDose: "1 tablet", time: "Evening", days: 9 },
   ],
-  taken: new Set(),
+  taken: new Set([
+    "2026-10-05:9 AM:sertraline",
+    "2026-10-05:12 PM:sertraline",
+    "2026-10-05:6 PM:sertraline",
+  ]),
   mood: 3,
   moodCaptions: ["Take it gently today.", "One step at a time.", "Today feels okay.", "Today is a good day.", "You're feeling great."],
   signals: { Sleep: "Worse", Energy: "Normal", Appetite: "Lower" },
@@ -143,29 +160,100 @@ function renderPick() {
   </section>`;
 }
 
+function getMedicationDetailState(medication) {
+  if (!state.medicationDetails[medication.id]) {
+    state.medicationDetails[medication.id] = {
+      dose: state.dose || medication.dose,
+      times: new Set(state.times),
+      refill: "6 months",
+    };
+  }
+  return state.medicationDetails[medication.id];
+}
+
+function renderMedicationDetail(medication, subtitle) {
+  const detail = getMedicationDetailState(medication);
+  const expanded = state.activeMedicationDetail === medication.id;
+  const doseOptions = medication.id === "sertraline"
+    ? ["25 mg", "50 mg", "75 mg", "100 mg", "150 mg", "200 mg"]
+    : medication.id === "escitalopram"
+      ? ["5 mg", "10 mg", "15 mg", "20 mg"]
+      : medication.id === "concerta"
+        ? ["18 mg", "27 mg", "36 mg", "54 mg"]
+        : [detail.dose];
+  const description = medication.id === "sertraline" || medication.id === "escitalopram"
+    ? "Eases depression and anxiety. Full effect in 4–6 weeks."
+    : medication.id === "concerta"
+      ? "Helps improve focus and attention throughout the day."
+      : "Add dose and schedule details for your medication.";
+  const icon = medication.id === "concerta" ? "med-detail-labs" : "med-detail-pill";
+  const iconClass = medication.id === "concerta" ? "medication-accordion__glyph--labs" : "medication-accordion__glyph--pill";
+  const selectedTimes = [...detail.times];
+
+  return `<article class="medication-accordion ${expanded ? "expanded" : ""}">
+    <button class="medication-accordion__trigger ${medication.id === "escitalopram" ? "medication-accordion__trigger--primary" : ""}" data-detail-medication="${escapeHTML(medication.id)}" aria-expanded="${expanded}">
+      <span class="medication-accordion__icon">${asset(icon, iconClass)}</span>
+      <span class="medication-accordion__title"><strong>${escapeHTML(medication.name)}</strong><small>${escapeHTML(subtitle)}</small></span>
+      ${asset(expanded ? "med-detail-chevron-up" : "chevron-down", "medication-accordion__chevron")}
+    </button>
+    ${expanded ? `<div class="medication-accordion__content">
+      <img class="medication-accordion__divider" src="./assets/figma/med-detail-divider.svg" alt="">
+      <p class="medication-accordion__description">${escapeHTML(description)}</p>
+      <div class="medication-detail-field">
+        <div class="label-row">${asset("med-detail-pill", "medication-detail-label-icon")}<span>Your dose</span></div>
+        <label class="dose-select medication-detail-select">
+          <select data-detail-dose="${escapeHTML(medication.id)}" aria-label="${escapeHTML(medication.name)} dose">
+            ${doseOptions.map((dose) => `<option ${detail.dose === dose ? "selected" : ""}>${escapeHTML(dose)}</option>`).join("")}
+          </select>
+          ${asset("chevron-down")}
+        </label>
+      </div>
+      <div class="medication-detail-field">
+        <div class="label-row">${asset("clock")}<span>When do you take it?</span></div>
+        <p class="medication-detail-hint">Separate with a comma or select from dropdown</p>
+        <div class="medication-time-picker">
+          <button class="medication-time-picker__value" data-detail-time-toggle="${escapeHTML(medication.id)}" aria-expanded="${state.detailTimeMenuOpen}">
+            <span>${escapeHTML(selectedTimes.join(", "))}</span>
+            ${asset(state.detailTimeMenuOpen ? "med-detail-chevron-up" : "chevron-down")}
+          </button>
+          ${state.detailTimeMenuOpen ? `<div class="medication-time-menu" role="group" aria-label="Dose times">
+            ${["9 AM", "10 AM", "11 AM", "2 PM", "3 PM", "4 PM", "6 PM"].map((time) => {
+              const selected = detail.times.has(time);
+              return `<button class="medication-time-option ${selected ? "selected" : ""}" data-detail-time="${escapeHTML(medication.id)}" data-time-value="${escapeHTML(time)}" aria-pressed="${selected}">
+                <span>${escapeHTML(time)}</span>${selected ? asset("med-detail-check") : ""}
+              </button>`;
+            }).join("")}
+          </div>` : ""}
+        </div>
+      </div>
+      <div class="medication-detail-field">
+        <div class="label-row">${asset("clock")}<span>When do you refill it?</span></div>
+        <label class="dose-select medication-detail-select medication-detail-select--muted">
+          <select data-detail-refill="${escapeHTML(medication.id)}" aria-label="${escapeHTML(medication.name)} refill timing">
+            ${["1 month", "3 months", "6 months", "12 months"].map((refill) => `<option ${detail.refill === refill ? "selected" : ""}>${refill}</option>`).join("")}
+          </select>
+          ${asset("chevron-down")}
+        </label>
+      </div>
+    </div>` : ""}
+  </article>`;
+}
+
 function renderDetails() {
-  const medication = state.selectedMedication;
-  const times = ["Morning", "Afternoon", "Evening", "Bedtime"];
-  const doses = ["25 mg", "50 mg", "75 mg", "100 mg", "150 mg", "200 mg"];
+  const detailItems = medicationDetailItems.map(({ id, subtitle }) => ({
+    medication: medications.find((item) => item.id === id),
+    subtitle,
+  }));
+  if (!detailItems.some(({ medication }) => medication.id === state.selectedMedication.id)) {
+    detailItems.push({ medication: state.selectedMedication, subtitle: state.selectedMedication.detail || state.selectedMedication.dose });
+  }
   return `<section class="screen screen--details">
     <div class="flow-content">
       <header class="topbar">${iconButton("back", "back", "Go back")}<h1>Medication details</h1><span class="step">Step 2 of 3</span></header>
       ${progress(2)}
-      <article class="detail-card">
-        <div class="detail-med-head"><div class="detail-med-icon">${asset("pill")}</div><div><h2>${escapeHTML(medication.name)}</h2><p>${escapeHTML(medication.detail)}</p></div></div>
-        <div class="label-row">${asset("info")}<span>What it does</span></div>
-        <p class="detail-copy">${medication.id === "sertraline" || medication.id === "escitalopram" ? "Eases depression and anxiety. Full effect in 4–6 weeks." : medication.id === "concerta" ? "Helps improve focus and attention throughout the day." : "A daily contraceptive to help prevent pregnancy."}</p>
-      </article>
-      <div class="field"><div class="label-row">${asset("pill")}<span>Your dose</span></div>
-        <label class="dose-select"><select data-input="dose" aria-label="Your dose">${doses.map((dose) => `<option ${state.dose === dose ? "selected" : ""}>${dose}</option>`).join("")}</select>${asset("chevron-down")}</label>
+      <div class="medication-detail-list">
+        ${detailItems.map(({ medication, subtitle }) => renderMedicationDetail(medication, subtitle)).join("")}
       </div>
-      <div class="field"><div class="label-row">${asset("clock")}<span>When do you take it?</span></div>
-        <div class="time-grid">${times.map((time) => `<button class="time-option ${state.times.has(time) ? "selected" : ""}" data-time="${time}" aria-pressed="${state.times.has(time)}"><span class="checkbox">${state.times.has(time) ? asset("checkbox-checked", "", "") : ""}</span>${time}</button>`).join("")}</div>
-      </div>
-      <article class="refill-rule"><strong>${asset("store")}<span>${escapeHTML(medication.refill)}</span></strong><p>${medication.type === "doctor" ? "Your doctor will help you renew this prescription." : medication.type === "brand" ? "We'll remind you to check your preferred brand in time." : "6–12 months of refills. We’ll remind you to call early."}</p></article>
-      <button class="toggle-row" data-action="toggle-tracking" aria-pressed="${state.trackSymptoms}">
-        ${asset("heartpulse", "toggle-icon")}<span class="toggle-copy"><strong>Track symptoms</strong><span>30 sec a day · 6 weeks</span></span><span class="switch ${state.trackSymptoms ? "on" : ""}" aria-hidden="true"></span>
-      </button>
     </div>
     <div class="footer-action"><button class="primary" data-action="to-refills">Continue</button></div>
   </section>`;
@@ -177,31 +265,58 @@ function renderRefills() {
     ["Brand only", "No generic swap"],
     ["Doctor only", "No refills"],
   ];
+  const medicationOptions = [
+    { id: "escitalopram", name: "Escitalopram", icon: "med-detail-pill" },
+    { id: "sertraline", name: "Sertraline", icon: "med-detail-pill" },
+    { id: "concerta", name: "Concerta", icon: "med-detail-labs" },
+    { id: "ibuprofen", name: "Ibuprofen", icon: "med-detail-pill" },
+  ];
+  if (!medicationOptions.some(({ id }) => id === state.selectedMedication.id)) {
+    medicationOptions.push({
+      id: state.selectedMedication.id,
+      name: state.selectedMedication.name,
+      icon: "med-detail-pill",
+    });
+  }
+  const bottlePercent = Math.round((state.bottleCount / 30) * 100);
   return `<section class="screen screen--refills">
     <div class="flow-content">
       <header class="topbar">${iconButton("back", "back-flow", "Go back")}<h1>Refills</h1><span class="step">Step 3 of 3</span></header>
       ${progress(3)}
       <h2 class="screen-title">Refill reminders</h2>
-      <div class="selector" aria-label="Refill type">${options.map(([label, hint]) => `<button class="${state.refillType === label ? "selected" : ""}" data-refill-type="${label}">${label}<small>${hint}</small></button>`).join("")}</div>
+      <div class="refill-medication-chips" role="list" aria-label="Medications">
+        ${medicationOptions.map(({ id, name, icon }) => `<span class="refill-medication-chip ${state.selectedMedication.id === id ? "selected" : ""}" role="listitem">
+          ${asset(state.selectedMedication.id === id ? "refill-pill-selected" : icon, "refill-medication-chip__icon")}
+          <span>${escapeHTML(name)}</span>
+        </span>`).join("")}
+      </div>
+      <div class="selector refill-type-selector" role="group" aria-label="Refill type">${options.map(([label, hint]) => `<button class="${state.refillType === label ? "selected" : ""}" data-refill-type="${label}" aria-pressed="${state.refillType === label}">${label}<small>${hint}</small></button>`).join("")}</div>
       <div class="supply-grid">
         <article class="supply-card">
-          <div class="supply-illustration"><div class="bottle" aria-label="Pill bottle, 83 percent full"></div></div>
-          <div><strong>Pills in bottle</strong><p>25 of 30 · 1 a day</p></div>
-          <div class="counter"><button data-counter="bottleCount" data-delta="-1" aria-label="Remove one pill">−</button><strong>${state.bottleCount}</strong><button data-counter="bottleCount" data-delta="1" aria-label="Add one pill">+</button></div>
+          <div class="supply-illustration"><div class="bottle" role="img" aria-label="Pill bottle, ${bottlePercent} percent full">
+            <span class="bottle-neck"></span><span class="bottle-level" style="height:${bottlePercent}%"></span>
+            <strong class="bottle-percent">${bottlePercent}%</strong><i class="bottle-tick bottle-tick--one"></i><i class="bottle-tick bottle-tick--two"></i><i class="bottle-tick bottle-tick--three"></i>
+          </div></div>
+          <div class="supply-card__copy"><strong>Pills in bottle</strong><p>${state.bottleCount} of 30 · 1 a day</p></div>
+          <div class="counter"><button data-counter="bottleCount" data-delta="-1" aria-label="Remove one pill" ${state.bottleCount === 0 ? "disabled" : ""}>${asset("minus")}</button><strong>${state.bottleCount}</strong><button data-counter="bottleCount" data-delta="1" aria-label="Add one pill" ${state.bottleCount === 30 ? "disabled" : ""}>${asset("plus")}</button></div>
         </article>
         <article class="supply-card">
-          <div class="supply-illustration"><div class="blister" aria-label="Medication blister pack">${Array.from({ length: 10 }, (_, index) => `<i style="opacity:${index < state.refillsLeft ? 1 : .35}"></i>`).join("")}</div></div>
-          <div><strong>Refills left</strong><p>5 of 11 on this script</p></div>
-          <div class="counter"><button data-counter="refillsLeft" data-delta="-1" aria-label="Remove one refill">−</button><strong>${state.refillsLeft}</strong><button data-counter="refillsLeft" data-delta="1" aria-label="Add one refill">+</button></div>
+          <div class="supply-illustration"><div class="refill-vials" role="img" aria-label="${state.refillsLeft} refills left, ${11 - state.refillsLeft} used">
+            ${Array.from({ length: 11 }, (_, index) => `<span class="refill-vial ${index < state.refillsLeft ? "refill-vial--left" : "refill-vial--used"}"><i></i><b></b></span>`).join("")}
+            <span class="refill-vials__summary">${state.refillsLeft} left · ${11 - state.refillsLeft} used</span>
+          </div></div>
+          <div class="supply-card__copy"><strong>Refills left</strong><p>${state.refillsLeft} of 11 on this script</p></div>
+          <div class="counter"><button data-counter="refillsLeft" data-delta="-1" aria-label="Remove one refill" ${state.refillsLeft === 0 ? "disabled" : ""}>${asset("minus")}</button><strong>${state.refillsLeft}</strong><button data-counter="refillsLeft" data-delta="1" aria-label="Add one refill" ${state.refillsLeft === 11 ? "disabled" : ""}>${asset("plus")}</button></div>
         </article>
       </div>
       <article class="pharmacy-card">
         ${asset("store-refill", "store-icon")}
         <div class="pharmacy-copy"><strong>Shoppers Drug Mart</strong><span>Queen St W · (416) 555-0142</span></div>
         <a class="phone-link" href="tel:+14165550142" aria-label="Call pharmacy">${asset("phone")}</a>
+        <span class="pharmacy-edit" aria-label="Edit pharmacy">${asset("refill-edit")}</span>
       </article>
       <div class="reminder-row"><div class="label-row">${asset("bell")}<span>Remind me</span></div>
-        <div class="reminder-options">${["3 days before", "5 days before", "1 week before"].map((item) => `<button class="reminder-chip ${state.reminder === item ? "selected" : ""}" data-reminder="${item}">${item}</button>`).join("")}</div>
+        <div class="reminder-options" role="group" aria-label="Reminder lead time">${["3 days before", "5 days before", "1 week before"].map((item) => `<button class="reminder-chip ${state.reminder === item ? "selected" : ""}" data-reminder="${item}" aria-pressed="${state.reminder === item}">${item}</button>`).join("")}</div>
       </div>
     </div>
     <div class="footer-action"><button class="primary" data-action="finish-setup">Finish setup</button></div>
@@ -210,14 +325,25 @@ function renderRefills() {
 
 function renderWeekStrip() {
   const days = [
-    [1, "F"], [2, "S"], [3, "S"], [4, "M"], [5, "T"], [6, "W"], [7, "T"], [8, "F"], [9, "S"],
+    [1, "T"], [2, "F"], [3, "S"], [4, "S"], [5, "M"], [6, "T"], [7, "W"], [8, "T"], [9, "F"],
   ];
-  return `<div class="week-strip">${days.map(([day, weekday]) => `<button class="week-day ${state.calendarDay === day ? "selected" : ""}" data-day="${day}"><small>${weekday}</small><strong>${day}</strong>${day === 2 || day === 4 ? asset("taken") : day === 3 ? asset("warning") : ""}</button>`).join("")}</div>`;
+  return `<div class="week-strip">${days.map(([day, weekday]) => {
+    const status = [1, 2, 4].includes(day) ? asset("taken", "week-day__status") : day === 3 ? asset("warning", "week-day__status") : day === 7 ? asset("refill-call", "week-day__status") : day === 5 ? `<i class="week-day__today-dot" aria-label="Today"></i>` : "";
+    return `<button class="week-day ${state.calendarDay === day ? "selected" : ""}" data-day="${day}"><small>${weekday}</small><strong>${day}</strong>${status}</button>`;
+  }).join("")}</div>`;
 }
 
 function renderToday() {
-  const dateLabel = state.calendarDay === 5 ? "Monday, October 5" : `October ${state.calendarDay}`;
-  const refillMeds = state.meds.slice(0, 3);
+  const selectedDate = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth(), state.calendarDay);
+  const dateLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(selectedDate);
+  const monthLabelShort = new Intl.DateTimeFormat("en", { month: "short" }).format(selectedDate);
+  const dateKey = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
+  const doseSchedule = [
+    { time: "9 AM", icon: "sun", className: "morning" },
+    { time: "12 PM", icon: "twilight", className: "midday" },
+    { time: "6 PM", icon: "nightlight", className: "evening" },
+  ];
+  const doseMedications = state.meds.slice(0, 2);
   return `<section class="screen tabs-screen screen--today">
     <header class="home-header">
       <div class="profile-row"><div class="profile-avatar">${asset("heart-smile-home")}</div>
@@ -227,18 +353,23 @@ function renderToday() {
       ${renderWeekStrip()}
     </header>
     <div class="home-content">
-      <div><div class="today-heading">${asset("today")}<span>Today</span></div><h1>${dateLabel}</h1></div>
-      <button class="date-banner" data-action="open-calendar"><span><strong>${String(state.calendarDay).padStart(2, "0")}</strong><span>Oct</span></span>${asset(state.calendarDay === 5 ? "sun" : "twilight")}</button>
-      ${state.meds.slice(0, 2).map((medication, index) => {
-        const taken = state.taken.has(medication.id);
-        return `<button class="dose-card" data-take="${medication.id}" aria-pressed="${taken}">
-          <span class="dose-copy"><strong>${escapeHTML(medication.name)}</strong><span>${escapeHTML(medication.prescribedDose || medication.dose)} · ${escapeHTML(medication.time || "Morning")}</span></span>
-          <span class="status-pill">${taken ? asset("check") : index === 1 ? "!" : ""}</span>
-        </button>`;
-      }).join("")}
-      <button class="date-banner" data-action="open-calendar"><span><strong>05</strong><span>Oct</span></span>${asset("twilight")}</button>
-      <h2 class="refill-heading">Refills</h2>
-      <div class="refill-mini-grid">${refillMeds.map((medication, index) => `<button class="refill-mini" data-tab="meds"><div class="mini-art"><span class="mini-pill"></span></div><div class="mini-copy"><strong>${[6, 5, 9][index] || 5}<small> days</small></strong><span>${escapeHTML(medication.name)}</span></div><span class="mini-action ${index === 1 ? "blue" : ""}">${asset("phone-home")} ${index === 1 ? "Pharmacy" : index === 0 ? "Doctor" : "Stock"}</span></button>`).join("")}</div>
+      <div class="home-page-title"><div class="today-heading">${asset("home")}<span>Today</span></div><h1>${escapeHTML(dateLabel)}</h1></div>
+      ${doseSchedule.map(({ time, icon, className }) => `<section class="dose-time-group">
+        <div class="dose-time-heading dose-time-heading--${className}">
+          <span class="dose-time-heading__copy"><strong>${String(state.calendarDay).padStart(2, "0")}</strong><span>${monthLabelShort}, ${time.replace(" ", "")}</span></span>
+          ${asset(icon)}
+        </div>
+        <div class="dose-list">
+          ${doseMedications.map((medication) => {
+            const doseKey = `${dateKey}:${time}:${medication.id}`;
+            const taken = state.taken.has(doseKey);
+            return `<button class="dose-card" data-dose-take="${escapeHTML(doseKey)}" aria-pressed="${taken}" aria-label="${escapeHTML(medication.name)} ${escapeHTML(medication.prescribedDose || medication.dose)} at ${escapeHTML(time)}, ${taken ? "taken" : "not taken"}">
+              <span class="dose-copy"><strong>${escapeHTML(medication.name)}</strong><span>${escapeHTML(medication.prescribedDose || medication.dose)} · 1 tablet</span></span>
+              <span class="status-pill ${taken ? "status-pill--taken" : "status-pill--missed"}">${asset(taken ? "check" : "warning")}</span>
+            </button>`;
+          }).join("")}
+        </div>
+      </section>`).join("")}
     </div>
     ${nav("today")}
   </section>`;
@@ -584,6 +715,14 @@ app.addEventListener("input", (event) => {
 app.addEventListener("change", (event) => {
   if (event.target.matches('[data-input="dose"]')) state.dose = event.target.value;
   if (event.target.matches('[data-input="sensor-port"]')) state.sensor.selectedPort = event.target.value;
+  if (event.target.matches("[data-detail-dose]")) {
+    const medicationId = event.target.dataset.detailDose;
+    state.medicationDetails[medicationId].dose = event.target.value;
+    if (medicationId === state.activeMedicationDetail) state.dose = event.target.value;
+  }
+  if (event.target.matches("[data-detail-refill]")) {
+    state.medicationDetails[event.target.dataset.detailRefill].refill = event.target.value;
+  }
 });
 
 app.addEventListener("submit", (event) => {
@@ -649,7 +788,15 @@ app.addEventListener("click", (event) => {
   if (target.matches("[data-action='manual']")) { state.modal = "manual"; render(); return; }
   if (target.matches("[data-action='other-symptom']")) { state.modal = "other-symptom"; render(); return; }
   if (target.matches("[data-action='start-add']")) { showPicker(); return; }
-  if (target.matches("[data-action='to-details']")) { setScreen("details"); return; }
+  if (target.matches("[data-action='to-details']")) {
+    state.activeMedicationDetail = state.selectedMedication.id;
+    const detail = getMedicationDetailState(state.selectedMedication);
+    state.dose = detail.dose;
+    state.times = new Set(detail.times);
+    state.detailTimeMenuOpen = state.activeMedicationDetail === "sertraline";
+    setScreen("details");
+    return;
+  }
   if (target.matches("[data-action='to-refills']")) { setScreen("refills"); return; }
   if (target.matches("[data-action='finish-setup']")) {
     addSelectedMedication();
@@ -700,6 +847,39 @@ app.addEventListener("click", (event) => {
     render();
     return;
   }
+  if (target.matches("[data-detail-medication]")) {
+    const medicationId = target.dataset.detailMedication;
+    const medication = medications.find((item) => item.id === medicationId) || state.selectedMedication;
+    if (state.activeMedicationDetail === medicationId) {
+      state.activeMedicationDetail = "";
+      state.detailTimeMenuOpen = false;
+      render();
+      return;
+    }
+    state.activeMedicationDetail = medicationId;
+    state.selectedMedication = medication;
+    const detail = getMedicationDetailState(medication);
+    state.dose = detail.dose;
+    state.times = new Set(detail.times);
+    state.detailTimeMenuOpen = false;
+    render();
+    return;
+  }
+  if (target.matches("[data-detail-time-toggle]")) {
+    state.activeMedicationDetail = target.dataset.detailTimeToggle;
+    state.detailTimeMenuOpen = !state.detailTimeMenuOpen;
+    render();
+    return;
+  }
+  if (target.matches("[data-detail-time]")) {
+    const medicationId = target.dataset.detailTime;
+    const detail = state.medicationDetails[medicationId];
+    const time = target.dataset.timeValue;
+    detail.times.has(time) ? detail.times.delete(time) : detail.times.add(time);
+    if (medicationId === state.activeMedicationDetail) state.times = new Set(detail.times);
+    render();
+    return;
+  }
   if (target.matches("[data-medication]")) {
     state.selectedMedication = medications.find((medication) => medication.id === target.dataset.medication) || state.selectedMedication;
     render();
@@ -747,9 +927,9 @@ app.addEventListener("click", (event) => {
     render();
     return;
   }
-  if (target.matches("[data-take]")) {
-    const id = target.dataset.take;
-    state.taken.has(id) ? state.taken.delete(id) : state.taken.add(id);
+  if (target.matches("[data-dose-take]")) {
+    const key = target.dataset.doseTake;
+    state.taken.has(key) ? state.taken.delete(key) : state.taken.add(key);
     render();
     return;
   }

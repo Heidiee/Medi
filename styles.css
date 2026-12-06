@@ -309,6 +309,243 @@ button {
   gap: 16px;
 }
 
+.screen--refills .flow-content {
+  gap: 12px;
+}
+
+.screen--details {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.medication-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.medication-accordion {
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--mist);
+}
+
+.medication-accordion__trigger {
+  width: 100%;
+  min-height: 66px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: var(--mist);
+  text-align: left;
+  cursor: pointer;
+}
+
+.medication-accordion__trigger--primary {
+  background: var(--blue);
+  color: #f0f3f5;
+}
+
+.medication-accordion__icon {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.medication-accordion__glyph--pill {
+  transform: rotate(45deg);
+}
+
+.medication-accordion__title {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.medication-accordion__title strong {
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.medication-accordion__title small {
+  overflow: hidden;
+  color: var(--blue);
+  font-size: 12px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.medication-accordion__trigger--primary .medication-accordion__title small {
+  color: #f1f7fc;
+}
+
+.medication-accordion__chevron {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.medication-accordion.expanded {
+  padding: 5px 0;
+  border-radius: 25px;
+  background: var(--mist);
+}
+
+.medication-accordion.expanded .medication-accordion__trigger {
+  min-height: 62px;
+}
+
+.medication-accordion__content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+.medication-accordion__divider {
+  display: block;
+  width: 100%;
+  height: 1px;
+}
+
+.medication-accordion__description {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.medication-detail-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+}
+
+.medication-detail-field .label-row {
+  color: #626e74;
+  font-size: 13px;
+}
+
+.medication-detail-label-icon {
+  transform: rotate(45deg) scale(.8);
+}
+
+.medication-detail-select {
+  min-height: 44px;
+}
+
+.medication-detail-select select {
+  min-width: 0;
+  flex: 1;
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.medication-detail-select > img {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.medication-detail-select--muted select {
+  color: #626e74;
+}
+
+.medication-detail-hint {
+  margin: -2px 0 0;
+  color: #626e74;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.medication-time-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.medication-time-picker__value {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1.5px solid #95b1ee;
+  border-radius: 12px;
+  background: var(--mist);
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.medication-time-picker__value span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.medication-time-picker__value img {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.medication-time-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--blue-light);
+  border-radius: 14px;
+  background: white;
+}
+
+.medication-time-option {
+  min-height: 40px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.medication-time-option.selected {
+  background: var(--blue);
+  color: white;
+}
+
+.medication-time-option img {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
 .footer-action {
   margin-top: auto;
   padding-top: 18px;
@@ -747,6 +984,45 @@ button {
   background: var(--mist);
 }
 
+.refill-medication-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 16px;
+  background: #f0f3f5;
+}
+
+.refill-medication-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 42px;
+  padding: 8px 6px;
+  border-radius: 12px;
+  color: var(--blue);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.refill-medication-chip.selected {
+  background: var(--blue);
+  color: white;
+  font-weight: 500;
+}
+
+.refill-medication-chip__icon {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.refill-medication-chip:nth-child(3) .refill-medication-chip__icon {
+  width: 24px;
+  height: 24px;
+}
+
 .selector button {
   min-width: 0;
   border: 0;
@@ -780,9 +1056,9 @@ button {
 .supply-card {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
-  padding: 10px;
+  padding: 10px 10px 12px;
   border-radius: 20px;
   background: var(--mist);
 }
@@ -797,34 +1073,137 @@ button {
 }
 
 .bottle {
-  width: 76px;
-  height: 106px;
+  width: 78px;
+  height: 88px;
   position: relative;
-  border: 2px solid #c6d3ee;
+  transform: translateY(12px);
+  overflow: visible;
+  border: 2px solid #d0d9f5;
   border-radius: 15px;
-  background: #e9eef8;
-  box-shadow: inset 0 -25px 0 var(--blue);
+  background: var(--mist);
 }
 
 .bottle::before {
   content: "";
   position: absolute;
-  width: 58px;
-  height: 17px;
-  left: 7px;
-  top: -13px;
-  border-radius: 6px 6px 1px 1px;
+  width: 57px;
+  height: 18px;
+  left: 50%;
+  top: -25px;
+  transform: translateX(-50%);
+  border-radius: 6px;
   background: #333;
 }
 
-.bottle::after {
-  content: "83%";
+.bottle-neck {
   position: absolute;
+  width: 68px;
+  height: 8px;
+  left: 50%;
+  top: -9px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: var(--mist);
+}
+
+.bottle-level {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  left: -2px;
+  background: var(--blue);
+}
+
+.bottle-percent {
+  position: absolute;
+  z-index: 1;
+  top: 18px;
   left: 8px;
-  top: 22px;
   color: white;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.bottle-tick {
+  position: absolute;
+  z-index: 1;
+  right: 6px;
+  width: 13px;
+  height: 2px;
+  border-radius: 1px;
+  background: rgb(241 247 252 / 70%);
+}
+
+.bottle-tick--one {
+  top: 19px;
+}
+
+.bottle-tick--two {
+  top: 41px;
+}
+
+.bottle-tick--three {
+  top: 63px;
+}
+
+.refill-vials {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 15.5px);
+  grid-auto-rows: 23.3px;
+  column-gap: 6.8px;
+  row-gap: 9.7px;
+  align-content: start;
+  width: 127px;
+  height: 155px;
+  padding-top: 38px;
+}
+
+.refill-vial {
+  position: relative;
+  width: 15.5px;
+  height: 23.3px;
+  overflow: hidden;
+}
+
+.refill-vial i {
+  position: absolute;
+  top: 0;
+  left: 2.9px;
+  width: 9.7px;
+  height: 4.8px;
+  border-radius: 2px;
+  background: #333;
+}
+
+.refill-vial b {
+  position: absolute;
+  top: 5.8px;
+  left: 0;
+  width: 15.5px;
+  height: 17.5px;
+  border-radius: 4px;
+  background: var(--blue);
+}
+
+.refill-vial--used i {
+  background: rgb(149 177 238 / 50%);
+}
+
+.refill-vial--used b {
+  border: 1.5px solid rgb(149 177 238 / 80%);
+  background: transparent;
+}
+
+.refill-vials__summary {
+  position: absolute;
+  top: 104px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-size: 10.7px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .blister {
@@ -844,13 +1223,13 @@ button {
   background: var(--blue);
 }
 
-.supply-card strong {
+.supply-card__copy strong {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
 }
 
-.supply-card p {
-  margin: -7px 0 0;
+.supply-card__copy p {
+  margin: 0;
   color: var(--blue);
   font-size: 12px;
 }
@@ -860,24 +1239,35 @@ button {
   align-items: center;
   justify-content: space-between;
   margin-top: auto;
-  height: 30px;
-  border-radius: 18px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 40px;
   background: #f7f9fa;
 }
 
 .counter button {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
   border: 0;
-  border-radius: 50%;
+  border-radius: 14px;
   background: var(--mist);
-  color: var(--blue);
-  font-weight: 700;
   cursor: pointer;
 }
 
+.counter button img {
+  width: 14px;
+  height: 14px;
+}
+
+.counter button:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
 .counter strong {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -926,6 +1316,18 @@ button {
 .phone-link img {
   width: 18px;
   height: 18px;
+}
+
+.pharmacy-edit {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.pharmacy-edit img {
+  width: 24px;
+  height: 24px;
 }
 
 .reminder-row {
@@ -1108,10 +1510,49 @@ button {
   margin-top: 1px;
 }
 
+.week-day img.week-day__status {
+  width: 18px;
+  height: 18px;
+}
+
+.week-day img.week-day__status[src$="refill-call.svg"] {
+  width: 6px;
+  height: 6px;
+}
+
+.week-day__today-dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.week-day.selected .week-day__today-dot {
+  background: #eff1f8;
+}
+
 .home-content {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  margin: 0 -20px;
+  padding: 20px 19px 0;
+}
+
+.home-page-title {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.home-page-title h1 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.4px;
+  line-height: normal;
 }
 
 .today-heading {
@@ -1127,47 +1568,67 @@ button {
   height: 16px;
 }
 
-.today-heading h1 {
-  margin: 2px 0 0;
-  color: var(--ink);
-  font-size: 22px;
-  letter-spacing: -.4px;
+.dose-time-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
-.date-banner {
+.dose-time-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 57px;
-  padding: 0 14px;
-  border-radius: 19px;
-  color: white;
+  min-height: 52px;
+  padding: 3px 10px;
+  overflow: hidden;
+  border-radius: 20px;
+  color: #eff1f8;
+}
+
+.dose-time-heading--morning {
   background: var(--blue);
-  cursor: pointer;
 }
 
-.date-banner strong {
+.dose-time-heading--midday,
+.dose-time-heading--evening {
+  background: #95b1ee;
+}
+
+.dose-time-heading__copy {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.dose-time-heading__copy strong {
   font-size: 40px;
-  line-height: 1;
-  font-weight: 500;
+  font-weight: 400;
+  line-height: normal;
 }
 
-.date-banner span {
-  margin-left: 2px;
+.dose-time-heading__copy span {
   font-size: 12px;
+  line-height: normal;
 }
 
-.date-banner img {
-  width: 22px;
-  height: 22px;
+.dose-time-heading img {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.dose-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .dose-card {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 90px;
-  padding: 16px 10px;
+  min-height: 92px;
+  padding: 20px 10px;
   border: 0;
   border-radius: 20px;
   background: var(--mist);
@@ -1193,18 +1654,22 @@ button {
 }
 
 .status-pill {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
   display: grid;
   place-items: center;
-  border: 1px solid #dfe8f3;
   border-radius: 8px;
   color: var(--secondary);
 }
 
 .status-pill img {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
+}
+
+.status-pill--missed {
+  border: 1px solid rgb(208 217 245 / 40%);
 }
 
 .refill-heading {
