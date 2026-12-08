@@ -37,6 +37,13 @@ export function normalizeSensorReading(payload, receivedAt = new Date().toISOStr
     }
     sensors.buttonPressed = payload.buttonPressed;
   }
+  if ("buttonPressCount" in payload) {
+    const count = payload.buttonPressCount;
+    if (!Number.isSafeInteger(count) || count < 0 || count > 4294967295) {
+      throw new RangeError("buttonPressCount must be a whole number between 0 and 4294967295.");
+    }
+    sensors.buttonPressCount = count;
+  }
   if (Object.keys(sensors).length === 0) {
     throw new TypeError("Sensor frame contains no supported readings.");
   }

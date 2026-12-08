@@ -90,6 +90,26 @@ const state = {
 const PROTOTYPE_TODAY = 5;
 const PROTOTYPE_PAST_TIMES = new Set(["9 AM"]);
 
+// The partner's daily schedule shown on the home page.
+const DOSE_SCHEDULE = [
+  { time: "9 AM", icon: "sun", label: "morning" },
+  { time: "12 PM", icon: "twilight", label: "midday" },
+  { time: "6 PM", icon: "nightlight", label: "evening" },
+];
+
+// Onboarding shortcut for the prototype: Continue on the medication details page skips the
+// required fields and goes straight to the home page. Set to false to require every detail
+// and continue to the Refills step instead.
+const SKIP_DETAILS_TO_HOME = true;
+
+function doseDateKey(day) {
+  return `2026-10-${String(day).padStart(2, "0")}`;
+}
+
+function isTimeReached(day, time) {
+  return day < PROTOTYPE_TODAY || (day === PROTOTYPE_TODAY && PROTOTYPE_PAST_TIMES.has(time));
+}
+
 const app = document.querySelector("#app");
 let toastTimer;
 let sensorEvents;
@@ -538,12 +558,7 @@ function renderToday() {
   const selectedDate = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth(), state.calendarDay);
   const dateLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(selectedDate);
   const monthLabelShort = new Intl.DateTimeFormat("en", { month: "short" }).format(selectedDate);
-  const dateKey = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
-  const doseSchedule = [
-    { time: "9 AM", icon: "sun", className: "morning" },
-    { time: "12 PM", icon: "twilight", className: "midday" },
-    { time: "6 PM", icon: "nightlight", className: "evening" },
-  ];
+  const dateKey = doseDateKey(state.calendarDay);
   const doseMedications = state.meds.slice(0, 2);
   return `<section class="screen tabs-screen screen--today">
     <header class="home-header">
@@ -555,27 +570,67 @@ function renderToday() {
     </header>
     <div class="home-content">
       <div class="home-page-title"><div class="today-heading">${asset("home")}<span>Today</span></div><h1>${escapeHTML(dateLabel)}</h1></div>
-      ${doseSchedule.map(({ time, icon, className }) => `<section class="dose-time-group">
-        <div class="dose-time-heading dose-time-heading--${className}">
+      ${DOSE_SCHEDULE.map(({ time, icon, label }) => {
+        // Banner: dark ("selected") once this time of day has been reached, light before then.
+        const reached = isTimeReached(state.calendarDay, time);
+        return `<section class="dose-time-group" aria-label="${escapeHTML(time)} doses">
+        <div class="dose-time-heading ${reached ? "dose-time-heading--reached" : "dose-time-heading--upcoming"}">
           <span class="dose-time-heading__copy"><strong>${String(state.calendarDay).padStart(2, "0")}</strong><span>${monthLabelShort}, ${time.replace(" ", "")}</span></span>
-          ${asset(icon)}
+          ${asset(icon, `dose-time-heading__icon dose-time-heading__icon--${label}`)}
         </div>
         <div class="dose-list">
           ${doseMedications.map((medication) => {
             const doseKey = `${dateKey}:${time}:${medication.id}`;
             const taken = state.taken.has(doseKey);
-            const isPast = state.calendarDay < PROTOTYPE_TODAY || (state.calendarDay === PROTOTYPE_TODAY && PROTOTYPE_PAST_TIMES.has(time));
-            const status = taken ? "taken" : isPast ? "missed" : "upcoming";
-            return `<button class="dose-card dose-card--${status}" data-dose-take="${escapeHTML(doseKey)}" aria-pressed="${taken}" aria-label="${escapeHTML(medication.name)} ${escapeHTML(medication.prescribedDose || medication.dose)} at ${escapeHTML(time)}, ${status === "upcoming" ? "not taken yet" : status}">
+            // A dose can be taken before its time (e.g. via the medication box); it still shows as taken.
+            const status = taken ? "taken" : reached ? "missed" : "upcoming";
+            const statusLabel = { taken: "taken", missed: "missed", upcoming: "not taken yet" }[status];
+            return `<div class="dose-card dose-card--${status}">
               <span class="dose-copy"><strong>${escapeHTML(medication.name)}</strong><span>${escapeHTML(medication.prescribedDose || medication.dose)} · 1 tablet</span></span>
-              <span class="status-pill status-pill--${status}">${status === "taken" ? asset("check") : status === "missed" ? asset("warning") : ""}</span>
-            </button>`;
+              <button class="status-pill status-pill--${status}" data-dose-take="${escapeHTML(doseKey)}" role="checkbox" aria-checked="${taken}" aria-label="${escapeHTML(medication.name)} at ${escapeHTML(time)}: ${statusLabel}. Tap to mark ${taken ? "not taken" : "taken"}.">${status === "taken" ? asset("check") : status === "missed" ? asset("warning") : ""}</button>
+            </div>`;
           }).join("")}
         </div>
-      </section>`).join("")}
+      </section>`;
+      }).join("")}
     </div>
     ${nav("today")}
   </section>`;
+}
+
+// One press on the physical medication box marks the partner's next untaken dose for today as taken,
+// whatever the time of day (the prototype has no real clock).
+function markNextDoseTakenFromBox() {
+  const dateKey = doseDateKey(PROTOTYPE_TODAY);
+  for (const { time } of DOSE_SCHEDULE) {
+    for (const medication of state.meds.slice(0, 2)) {
+      const doseKey = `${dateKey}:${time}:${medication.id}`;
+      if (!state.taken.has(doseKey)) {
+        state.taken.add(doseKey);
+        const viewingOtherDay = state.screen === "today" && state.calendarDay !== PROTOTYPE_TODAY;
+        toast(`Medication box: ${medication.name} (${time}) marked taken${viewingOtherDay ? " for today" : ""}.`);
+        return;
+      }
+    }
+  }
+  toast("Medication box pressed: all of today's doses are already marked taken.");
+}
+
+// Turns sensor frames into box presses. New sketches send a running press count, so every press
+// between frames is counted; older sketches only send buttonPressed, so a false → true change counts as one.
+const boxPress = { lastCount: null, lastPressed: null };
+
+function handleBoxSensorReading(sensors = {}) {
+  let presses = 0;
+  if (Number.isSafeInteger(sensors.buttonPressCount)) {
+    const count = sensors.buttonPressCount;
+    if (boxPress.lastCount !== null && count > boxPress.lastCount) presses = count - boxPress.lastCount;
+    boxPress.lastCount = count; // first frame (or a board reset) just sets the baseline
+  } else if (typeof sensors.buttonPressed === "boolean") {
+    if (boxPress.lastPressed === false && sensors.buttonPressed) presses = 1;
+    boxPress.lastPressed = sensors.buttonPressed;
+  }
+  for (let press = 0; press < presses; press += 1) markNextDoseTakenFromBox();
 }
 
 function monthLabel(date) {
@@ -780,7 +835,6 @@ function render() {
 function toast(message) {
   state.toast = message;
   render();
-  startSensorEvents();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     state.toast = "";
@@ -888,6 +942,7 @@ async function disconnectSensor() {
 }
 
 function startSensorEvents() {
+  if (sensorEvents) return;
   if (!("EventSource" in window)) {
     state.sensor.error = "This browser does not support live sensor updates.";
     return;
@@ -899,6 +954,7 @@ function startSensorEvents() {
   });
   sensorEvents.addEventListener("reading", (event) => {
     state.sensor.reading = JSON.parse(event.data);
+    handleBoxSensorReading(state.sensor.reading.sensors);
     if (state.screen === "symptoms" && state.sensor.expanded) render();
   });
   sensorEvents.addEventListener("error", (event) => {
@@ -1054,6 +1110,12 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (target.matches("[data-action='to-refills']")) {
+    if (SKIP_DETAILS_TO_HOME) {
+      state.detailErrors = false;
+      state.calendarDay = PROTOTYPE_TODAY;
+      setScreen("today");
+      return;
+    }
     const firstIncomplete = getPickedMedications().find((medication) => !isDetailComplete(medication));
     if (firstIncomplete) {
       state.detailErrors = true;
@@ -1236,3 +1298,4 @@ app.addEventListener("click", (event) => {
 });
 
 render();
+startSensorEvents();

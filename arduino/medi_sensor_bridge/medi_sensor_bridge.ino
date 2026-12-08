@@ -12,6 +12,18 @@ const uint8_t KNOB_PIN = A0;
 const uint8_t SOUND_PIN = A2;
 const uint8_t LIGHT_PIN = A3;
 
+// One JSON frame per second; the button is polled continuously in between so
+// short presses on the medication box are never missed between frames.
+const unsigned long FRAME_INTERVAL_MS = 1000;
+const unsigned long BUTTON_DEBOUNCE_MS = 30;
+
+uint32_t buttonPressCount = 0;      // presses since power-on; the app marks one dose per new press
+bool buttonDown = false;            // debounced button state
+bool lastRawButton = false;
+bool pressedSinceLastFrame = false;
+unsigned long lastButtonChangeMs = 0;
+unsigned long lastFrameMs = 0;
+
 void printNumberField(const char *name, float value, bool &firstField) {
   if (!isfinite(value)) {
     return;
@@ -50,7 +62,33 @@ void setup() {
   Pressure.begin();
 }
 
+void sendFrame();
+
+void pollButton() {
+  const bool raw = digitalRead(BUTTON_PIN) == HIGH;
+  const unsigned long now = millis();
+  if (raw != lastRawButton) {
+    lastRawButton = raw;
+    lastButtonChangeMs = now;
+  }
+  if (now - lastButtonChangeMs >= BUTTON_DEBOUNCE_MS && raw != buttonDown) {
+    buttonDown = raw;
+    if (buttonDown) {
+      buttonPressCount++;
+      pressedSinceLastFrame = true;
+    }
+  }
+}
+
 void loop() {
+  pollButton();
+  const unsigned long now = millis();
+  if (lastFrameMs != 0 && now - lastFrameMs < FRAME_INTERVAL_MS) return;
+  lastFrameMs = now == 0 ? 1 : now;
+  sendFrame();
+}
+
+void sendFrame() {
   // Read motion before pressure, matching the official combined demo's order.
   const float accelerationX = Accelerometer.readX();
   const float accelerationY = Accelerometer.readY();
@@ -62,7 +100,9 @@ void loop() {
   const int lightRaw = analogRead(LIGHT_PIN);
   const int soundRaw = analogRead(SOUND_PIN);
   const int knobRaw = analogRead(KNOB_PIN);
-  const bool buttonPressed = digitalRead(BUTTON_PIN) == HIGH;
+  // True if the button is held now or was pressed at any point since the last frame.
+  const bool buttonPressed = buttonDown || pressedSinceLastFrame;
+  pressedSinceLastFrame = false;
 
   Serial.print("{\"type\":\"sensor-reading\",\"timestampMs\":");
   Serial.print((uint32_t)millis());
@@ -80,7 +120,7 @@ void loop() {
   printIntegerField("knobRaw", knobRaw, firstField);
   Serial.print(",\"buttonPressed\":");
   Serial.print(buttonPressed ? "true" : "false");
+  Serial.print(",\"buttonPressCount\":");
+  Serial.print(buttonPressCount);
   Serial.println('}');
-
-  delay(1000);
 }

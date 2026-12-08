@@ -25,8 +25,14 @@ The backend binds to `127.0.0.1` by default. Set `PORT` to change the web port a
 The sketch emits one JSON object per line:
 
 ```json
-{"type":"sensor-reading","timestampMs":1200,"temperatureC":22.5,"humidityPercent":41.2,"pressurePa":101325,"altitudeM":12.3,"accelerationX":0.01,"accelerationY":0.02,"accelerationZ":0.99,"lightRaw":610,"soundRaw":154,"knobRaw":300,"buttonPressed":false}
+{"type":"sensor-reading","timestampMs":1200,"temperatureC":22.5,"humidityPercent":41.2,"pressurePa":101325,"altitudeM":12.3,"accelerationX":0.01,"accelerationY":0.02,"accelerationZ":0.99,"lightRaw":610,"soundRaw":154,"knobRaw":300,"buttonPressed":false,"buttonPressCount":0}
 ```
+
+`buttonPressed` is true if the kit's button was held or pressed at any point since the previous frame. `buttonPressCount` counts presses since the board powered on; the sketch polls the button continuously between frames, so short taps are not missed.
+
+## Medication box (prototype)
+
+The kit's button stands in for the physical medication box. With the kit connected (see above), each press marks the partner's next untaken dose for today as taken on the **Today** screen, whatever the time of day, and shows a confirmation toast. Re-upload the sketch after updating it so frames include `buttonPressCount`; older sketches still work, but a press is only seen if it is held when a frame is sent.
 
 The backend validates supported fields and their ranges before updating the latest reading. API endpoints:
 

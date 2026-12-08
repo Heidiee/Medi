@@ -1935,12 +1935,12 @@ button {
   color: #eff1f8;
 }
 
-.dose-time-heading--morning {
+/* Time-of-day banner: "selected" (Midnight Blue) once that time has been reached, light (Sky Blue) before. */
+.dose-time-heading--reached {
   background: var(--blue);
 }
 
-.dose-time-heading--midday,
-.dose-time-heading--evening {
+.dose-time-heading--upcoming {
   background: #95b1ee;
 }
 
@@ -1983,7 +1983,6 @@ button {
   border-radius: 20px;
   background: var(--mist);
   text-align: left;
-  cursor: pointer;
 }
 
 .dose-copy {
@@ -2016,14 +2015,37 @@ button {
   color: #b94067;
 }
 
+/* The dose checkbox: tapping toggles taken ↔ not taken, so mistakes can be undone. */
 .status-pill {
+  position: relative;
   width: 24px;
   height: 24px;
   flex: 0 0 24px;
   display: grid;
   place-items: center;
+  padding: 0;
+  border: 0;
   border-radius: 8px;
+  background: transparent;
   color: var(--secondary);
+  cursor: pointer;
+  transition: transform .12s ease;
+}
+
+/* Bigger invisible tap target around the small box. */
+.status-pill::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.status-pill:active {
+  transform: scale(.9);
+}
+
+.status-pill:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 
 .status-pill img {

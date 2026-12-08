@@ -28,3 +28,11 @@ test("rejects malformed, wrong-type, empty, and out-of-range readings", () => {
   assert.throws(() => normalizeSensorReading({ type: "sensor-reading", timestampMs: 1, humidityPercent: 101 }), /humidityPercent/);
   assert.throws(() => normalizeSensorReading({ type: "sensor-reading", timestampMs: 1, buttonPressed: "false" }), /buttonPressed/);
 });
+
+test("keeps the medication-box press counter and rejects invalid counts", () => {
+  const frame = normalizeSensorReading({ type: "sensor-reading", timestampMs: 5, buttonPressed: true, buttonPressCount: 3 });
+  assert.deepEqual(frame.sensors, { buttonPressed: true, buttonPressCount: 3 });
+  assert.throws(() => normalizeSensorReading({ type: "sensor-reading", timestampMs: 5, buttonPressCount: -1 }), /buttonPressCount/);
+  assert.throws(() => normalizeSensorReading({ type: "sensor-reading", timestampMs: 5, buttonPressCount: 1.5 }), /buttonPressCount/);
+  assert.throws(() => normalizeSensorReading({ type: "sensor-reading", timestampMs: 5, buttonPressCount: "2" }), /buttonPressCount/);
+});
