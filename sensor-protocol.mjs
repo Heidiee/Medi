@@ -65,3 +65,14 @@ export function parseSensorLine(line, receivedAt) {
   }
   return normalizeSensorReading(payload, receivedAt);
 }
+
+export function parseLegacyConfirmationLine(line, buttonPressCount, receivedAt) {
+  if (line.trim() !== "STATE -> DONE") return null;
+  const nextCount = (buttonPressCount + 1) % 4294967296;
+  return normalizeSensorReading({
+    type: "sensor-reading",
+    timestampMs: Date.now() >>> 0,
+    buttonPressed: true,
+    buttonPressCount: nextCount,
+  }, receivedAt);
+}

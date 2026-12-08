@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeSensorReading, parseSensorLine } from "../sensor-protocol.mjs";
+import { normalizeSensorReading, parseLegacyConfirmationLine, parseSensorLine } from "../sensor-protocol.mjs";
 
 test("parses a valid Arduino Sensor Kit JSON-lines frame", () => {
   const frame = parseSensorLine(
@@ -35,4 +35,18 @@ test("keeps the medication-box press counter and rejects invalid counts", () => 
   assert.throws(() => normalizeSensorReading({ type: "sensor-reading", timestampMs: 5, buttonPressCount: -1 }), /buttonPressCount/);
   assert.throws(() => normalizeSensorReading({ type: "sensor-reading", timestampMs: 5, buttonPressCount: 1.5 }), /buttonPressCount/);
   assert.throws(() => normalizeSensorReading({ type: "sensor-reading", timestampMs: 5, buttonPressCount: "2" }), /buttonPressCount/);
+});
+
+test("accepts a medication-box confirmation frame from the reminder sketch", () => {
+  const frame = parseSensorLine(
+    '{"type":"sensor-reading","timestampMs":8000,"buttonPressed":true,"buttonPressCount":1}',
+    "2026-12-01T12:00:00.000Z",
+  );
+  assert.deepEqual(frame.sensors, { buttonPressed: true, buttonPressCount: 1 });
+});
+
+test("converts the existing reminder sketch DONE state into one confirmation", () => {
+  const frame = parseLegacyConfirmationLine("STATE -> DONE", 2, "2026-12-01T12:00:00.000Z");
+  assert.deepEqual(frame.sensors, { buttonPressed: true, buttonPressCount: 3 });
+  assert.equal(parseLegacyConfirmationLine("STATE -> WAIT_BUTTON", 2), null);
 });
