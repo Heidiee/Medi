@@ -11,32 +11,48 @@ const escapeHTML = (value) =>
   })[character]);
 
 const medications = [
-  { id: "sertraline", name: "Sertraline", dose: "25–200 mg tablet", detail: "Generic Zoloft · SSRI", image: "med-sertraline", refill: "Pharmacy refill", type: "refill", category: "Antidepressants" },
-  { id: "escitalopram", name: "Escitalopram", dose: "5–20 mg tablet", detail: "Generic Lexapro · SSRI", image: "med-sertraline", refill: "Pharmacy refill", type: "refill", category: "Antidepressants" },
-  { id: "concerta", name: "Concerta", dose: "18–54 mg ER tablet", detail: "Methylphenidate · stimulant", image: "med-concerta", refill: "Doctor only", type: "doctor", category: "ADHD" },
-  { id: "loestrin", name: "Loestrin 1/20", dose: "28-day pack", detail: "Birth control · combination", image: "med-loestrin", refill: "Brand only", type: "brand", category: "Birth Control" },
+  { id: "sertraline", name: "Sertraline", dose: "25–200 mg tablet", detail: "Generic Zoloft · SSRI", image: "med-sertraline", refill: "Pharmacy refill", type: "refill", category: "Antidepressants", doseOptions: ["25 mg", "50 mg", "75 mg", "100 mg", "150 mg", "200 mg"] },
+  { id: "escitalopram", name: "Escitalopram", dose: "5–20 mg tablet", detail: "Generic Lexapro · SSRI", image: "med-sertraline", refill: "Pharmacy refill", type: "refill", category: "Antidepressants", doseOptions: ["5 mg", "10 mg", "15 mg", "20 mg"] },
+  { id: "concerta", name: "Concerta", dose: "18–54 mg ER tablet", detail: "Methylphenidate · stimulant", image: "med-concerta", refill: "Doctor only", type: "doctor", category: "ADHD", doseOptions: ["18 mg", "27 mg", "36 mg", "54 mg"] },
+  { id: "loestrin", name: "Loestrin 1/20", dose: "28-day pack", detail: "Birth control · combination", image: "med-loestrin", refill: "Brand only", type: "brand", category: "Birth Control", doseOptions: ["1 tablet"] },
 ];
 
-const medicationDetailItems = [
-  { id: "escitalopram", subtitle: "5-20 mg" },
-  { id: "sertraline", subtitle: "Generic Zoloft · SSRI" },
-  { id: "concerta", subtitle: "5-20 mg" },
+// The wider "medication list" the search box looks through (stands in for a medication API).
+// Entries with an `id` of a card above select that card; the rest are added as new cards when picked.
+// `aliases` let a brand name match its generic, e.g. typing "Sert" also finds Zoloft.
+const medicationCatalog = [
+  { id: "sertraline", name: "Sertraline", summary: "Generic Zoloft · SSRI · 25–200 mg tablet" },
+  { name: "Sertraline oral solution", summary: "Generic Zoloft · SSRI · 20 mg/mL liquid", dose: "20 mg/mL liquid", detail: "Generic Zoloft · SSRI", image: "med-sertraline", type: "refill", category: "Antidepressants", doseOptions: ["25 mg (1.25 mL)", "50 mg (2.5 mL)", "100 mg (5 mL)"], aliases: ["sertraline"] },
+  { name: "Zoloft", summary: "Brand · SSRI · 25–100 mg tablet", dose: "25–100 mg tablet", detail: "Brand sertraline · SSRI", image: "med-sertraline", type: "brand", category: "Antidepressants", doseOptions: ["25 mg", "50 mg", "100 mg"], aliases: ["sertraline"] },
+  { id: "escitalopram", name: "Escitalopram", summary: "Generic Lexapro · SSRI · 5–20 mg tablet" },
+  { name: "Lexapro", summary: "Brand · SSRI · 5–20 mg tablet", dose: "5–20 mg tablet", detail: "Brand escitalopram · SSRI", image: "med-sertraline", type: "brand", category: "Antidepressants", doseOptions: ["5 mg", "10 mg", "20 mg"], aliases: ["escitalopram"] },
+  { name: "Fluoxetine", summary: "Generic Prozac · SSRI · 10–40 mg capsule", dose: "10–40 mg capsule", detail: "Generic Prozac · SSRI", image: "med-sertraline", type: "refill", category: "Antidepressants", doseOptions: ["10 mg", "20 mg", "40 mg"], aliases: ["prozac"] },
+  { id: "concerta", name: "Concerta", summary: "Methylphenidate · stimulant · 18–54 mg ER tablet" },
+  { name: "Ritalin", summary: "Brand · methylphenidate · 5–20 mg tablet", dose: "5–20 mg tablet", detail: "Methylphenidate · stimulant", image: "med-concerta", type: "doctor", category: "ADHD", doseOptions: ["5 mg", "10 mg", "20 mg"], aliases: ["methylphenidate"] },
+  { name: "Adderall XR", summary: "Brand · amphetamine · 5–30 mg ER capsule", dose: "5–30 mg ER capsule", detail: "Amphetamine · stimulant", image: "med-concerta", type: "doctor", category: "ADHD", doseOptions: ["5 mg", "10 mg", "20 mg", "30 mg"], aliases: ["amphetamine"] },
+  { id: "loestrin", name: "Loestrin 1/20", summary: "Birth control · combination · 28-day pack" },
+  { name: "Yaz", summary: "Brand · birth control · 28-day pack", dose: "28-day pack", detail: "Birth control · combination", image: "med-loestrin", type: "brand", category: "Birth Control", doseOptions: ["1 tablet"], aliases: ["drospirenone"] },
 ];
+
+const REFILL_LABELS = { refill: "Pharmacy refill", doctor: "Doctor only", brand: "Brand only" };
 
 const state = {
   screen: "signin",
   selectedMedication: medications[0],
+  // Medications ticked on the pick page, in the order they were picked. The details page lists these.
+  pickedMedications: [medications[0].id],
   selectedCategory: "All",
   search: "",
+  searchOpen: false,
+  searchActive: 0,
   dose: "50 mg",
   times: new Set(["9 AM", "11 AM", "3 PM"]),
   activeMedicationDetail: "sertraline",
-  medicationDetails: {
-    escitalopram: { dose: "10 mg", times: new Set(["9 AM", "11 AM", "3 PM"]), refill: "6 months" },
-    sertraline: { dose: "50 mg", times: new Set(["9 AM", "11 AM", "3 PM"]), refill: "6 months" },
-    concerta: { dose: "36 mg", times: new Set(["9 AM"]), refill: "6 months" },
-  },
-  detailTimeMenuOpen: true,
+  // Per-medication answers on the details page; every field starts empty for the user to fill in.
+  medicationDetails: {},
+  // Set when the user presses Continue with missing details; turns on the error message and field highlights.
+  detailErrors: false,
+  detailOpenMenu: null,
   trackSymptoms: true,
   refillType: "Pharmacist",
   bottleCount: 25,
@@ -84,7 +100,7 @@ function iconButton(action, filename, label) {
 
 function progress(active) {
   return `<div class="progress" aria-label="Step ${active} of 3">
-    <span class="active"></span><span class="${active > 1 ? "active" : ""}"></span><span class="${active > 2 ? "active" : "future"}"></span>
+    <span class="active"></span><span class="${active > 1 ? "active" : ""}"></span><span class="${active > 2 ? "active" : active === 2 ? "future" : ""}"></span>
   </div>`;
 }
 
@@ -129,19 +145,123 @@ function renderSignIn() {
 
 function renderPickerCards() {
   const list = medications.filter((medication) => {
-    const categoryMatches = state.selectedCategory === "All" || medication.category === state.selectedCategory;
-    return categoryMatches && medication.name.toLowerCase().includes(state.search.toLowerCase());
+    return state.selectedCategory === "All" || medication.category === state.selectedCategory;
   });
-  if (!list.length) return `<div class="empty-state">No matches. Try another name or add it manually.</div>`;
+  if (!list.length) return `<div class="empty-state">No medications in this category yet. Search above or add it manually.</div>`;
   return list.map((medication) => {
     const dot = medication.type === "doctor" ? "dot-doctor" : medication.type === "brand" ? "dot-brand" : "dot-refill";
-    return `<button class="med-card ${state.selectedMedication.id === medication.id ? "selected" : ""}" data-medication="${medication.id}">
+    const picked = state.pickedMedications.includes(medication.id);
+    return `<button class="med-card ${picked ? "selected" : ""}" data-medication="${medication.id}" aria-pressed="${picked}">
       ${asset(medication.image, "med-card__image", `${medication.name} illustration`)}
       <span class="badge">${asset(dot)}${medication.refill}</span>
-      <span class="med-card__name">${escapeHTML(medication.name)}</span>
-      <span class="med-card__dose">${escapeHTML(medication.dose)}</span>
+      <span class="med-card__text"><span class="med-card__name">${escapeHTML(medication.name)}</span><span class="med-card__dose">${escapeHTML(medication.dose)}</span></span>
     </button>`;
   }).join("");
+}
+
+function searchCatalog(query) {
+  const text = query.trim().toLowerCase();
+  if (!text) return medicationCatalog;
+  const rank = (entry) => {
+    const name = entry.name.toLowerCase();
+    if (name.startsWith(text)) return 0;
+    if (name.includes(text)) return 1;
+    if ((entry.aliases || []).some((alias) => alias.includes(text))) return 2;
+    return -1;
+  };
+  return medicationCatalog
+    .map((entry, index) => ({ entry, index, score: rank(entry) }))
+    .filter(({ score }) => score >= 0)
+    .sort((a, b) => a.score - b.score || a.index - b.index)
+    .map(({ entry }) => entry);
+}
+
+// Bold the part of the name that matches what was typed (brand-name matches via an alias stay plain).
+function highlightMatch(name, query) {
+  const text = query.trim();
+  const start = text ? name.toLowerCase().indexOf(text.toLowerCase()) : -1;
+  if (start < 0) return escapeHTML(name);
+  const end = start + text.length;
+  return `${escapeHTML(name.slice(0, start))}<strong>${escapeHTML(name.slice(start, end))}</strong>${escapeHTML(name.slice(end))}`;
+}
+
+function renderSearchResults() {
+  if (!state.searchOpen) return "";
+  const results = searchCatalog(state.search);
+  const active = Math.min(state.searchActive, results.length - 1);
+  return `<div class="search-listbox" id="search-listbox" role="listbox" aria-label="Medication results">
+    <div class="search-listbox__header" role="presentation">${results.length} result${results.length === 1 ? "" : "s"} from medication list</div>
+    ${results.map((entry, index) => `<button type="button" class="search-option ${index === active ? "active" : ""}" id="search-option-${index}" role="option" aria-selected="${index === active}" data-search-option="${index}">
+      <span class="search-option__name">${highlightMatch(entry.name, state.search)}</span>
+      <span class="search-option__summary">${escapeHTML(entry.summary)}</span>
+    </button>`).join("")}
+    ${results.length ? "" : `<p class="search-listbox__empty">No matches for “${escapeHTML(state.search.trim())}”.</p>`}
+    <div class="search-listbox__divider" role="presentation"></div>
+    <button type="button" class="search-listbox__manual" data-action="manual">Can't find it? Add manually</button>
+  </div>`;
+}
+
+function renderSearchCombobox() {
+  const open = state.searchOpen;
+  return `<div class="search-combobox ${open ? "open" : ""}">
+    <div class="search-box">
+      ${asset("search")}
+      <input type="text" placeholder="Search medications" value="${escapeHTML(state.search)}" data-input="search" role="combobox" aria-label="Search medications" aria-autocomplete="list" aria-controls="search-listbox" aria-expanded="${open}" autocomplete="off" ${open && searchCatalog(state.search).length ? `aria-activedescendant="search-option-${state.searchActive}"` : ""}>
+      <button type="button" class="search-box__toggle" data-action="toggle-search" aria-label="${open ? "Hide" : "Show"} medication list">${asset(open ? "med-detail-chevron-up" : "chevron-down")}</button>
+    </div>
+    <div id="search-results">${renderSearchResults()}</div>
+  </div>`;
+}
+
+// Re-draw only the dropdown so the search field keeps focus and caret while typing.
+function updateSearchUI() {
+  const combobox = document.querySelector(".search-combobox");
+  if (!combobox) return;
+  const results = searchCatalog(state.search);
+  state.searchActive = Math.max(0, Math.min(state.searchActive, results.length - 1));
+  combobox.classList.toggle("open", state.searchOpen);
+  combobox.querySelector("#search-results").innerHTML = renderSearchResults();
+  const input = combobox.querySelector("[data-input='search']");
+  input.setAttribute("aria-expanded", String(state.searchOpen));
+  if (state.searchOpen && results.length) input.setAttribute("aria-activedescendant", `search-option-${state.searchActive}`);
+  else input.removeAttribute("aria-activedescendant");
+  const toggle = combobox.querySelector(".search-box__toggle");
+  toggle.setAttribute("aria-label", `${state.searchOpen ? "Hide" : "Show"} medication list`);
+  toggle.innerHTML = asset(state.searchOpen ? "med-detail-chevron-up" : "chevron-down");
+  combobox.querySelector(".search-option.active")?.scrollIntoView({ block: "nearest" });
+}
+
+function closeSearch() {
+  if (!state.searchOpen) return;
+  state.searchOpen = false;
+  updateSearchUI();
+}
+
+// Picking a result ticks its card; results that aren't on the grid yet are added as new cards.
+function chooseSearchResult(entry) {
+  let medication = medications.find((item) => item.id === entry.id || item.name === entry.name);
+  if (!medication) {
+    medication = {
+      id: `catalog-${entry.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      name: entry.name,
+      dose: entry.dose,
+      detail: entry.detail,
+      image: entry.image,
+      refill: REFILL_LABELS[entry.type],
+      type: entry.type,
+      category: entry.category,
+      doseOptions: entry.doseOptions,
+    };
+    medications.push(medication);
+  }
+  if (!state.pickedMedications.includes(medication.id)) state.pickedMedications = [...state.pickedMedications, medication.id];
+  state.selectedMedication = getPickedMedications()[0];
+  state.selectedCategory = "All";
+  state.search = "";
+  state.searchOpen = false;
+  state.searchActive = 0;
+  toast(`${medication.name} selected.`);
+  document.querySelector(`[data-medication="${CSS.escape(medication.id)}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 function renderPick() {
@@ -151,14 +271,14 @@ function renderPick() {
       <header class="topbar">${iconButton("back", "back", "Go back")}<h1>Add medication</h1><span class="step">Step 1 of 3</span></header>
       ${progress(1)}
       <h2 class="screen-title">Pick your medication</h2>
-      <label class="search-box">${asset("search")}<input type="search" placeholder="Search medications" value="${escapeHTML(state.search)}" data-input="search" aria-label="Search medications">${asset("chevron-down")}</label>
+      ${renderSearchCombobox()}
       <div class="chip-row" aria-label="Medication category">
         ${categories.map((category) => `<button class="chip ${state.selectedCategory === category ? "selected" : ""}" data-category="${category}">${category}</button>`).join("")}
       </div>
       <div class="medication-grid" id="picker-cards">${renderPickerCards()}</div>
     </div>
     <div class="footer-action">
-      <button class="primary" data-action="to-details">Continue with ${escapeHTML(state.selectedMedication.name)}</button>
+      <button class="primary" data-action="to-details">Continue</button>
       <button class="subtle-link" data-action="manual">Can't find it? Add it manually</button>
     </div>
   </section>`;
@@ -166,25 +286,37 @@ function renderPick() {
 
 function getMedicationDetailState(medication) {
   if (!state.medicationDetails[medication.id]) {
-    state.medicationDetails[medication.id] = {
-      dose: state.dose || medication.dose,
-      times: new Set(state.times),
-      refill: "6 months",
-    };
+    state.medicationDetails[medication.id] = { dose: "", times: new Set(), days: new Set(), pills: "" };
   }
   return state.medicationDetails[medication.id];
+}
+
+function getPickedMedications() {
+  return state.pickedMedications
+    .map((id) => medications.find((medication) => medication.id === id))
+    .filter(Boolean);
+}
+
+function missingDetailFields(detail) {
+  return {
+    dose: !detail.dose,
+    times: detail.times.size === 0,
+    days: detail.days.size === 0,
+    pills: !detail.pills,
+  };
+}
+
+function isDetailComplete(medication) {
+  return !Object.values(missingDetailFields(getMedicationDetailState(medication))).some(Boolean);
 }
 
 function renderMedicationDetail(medication, subtitle) {
   const detail = getMedicationDetailState(medication);
   const expanded = state.activeMedicationDetail === medication.id;
-  const doseOptions = medication.id === "sertraline"
-    ? ["25 mg", "50 mg", "75 mg", "100 mg", "150 mg", "200 mg"]
-    : medication.id === "escitalopram"
-      ? ["5 mg", "10 mg", "15 mg", "20 mg"]
-      : medication.id === "concerta"
-        ? ["18 mg", "27 mg", "36 mg", "54 mg"]
-        : [detail.dose];
+  const doseOptions = medication.doseOptions || [medication.dose];
+  const complete = isDetailComplete(medication);
+  const missing = state.detailErrors ? missingDetailFields(detail) : {};
+  const showMissing = state.detailErrors && !complete;
   const description = medication.id === "sertraline" || medication.id === "escitalopram"
     ? "Eases depression and anxiety. Full effect in 4–6 weeks."
     : medication.id === "concerta"
@@ -192,49 +324,35 @@ function renderMedicationDetail(medication, subtitle) {
       : "Add dose and schedule details for your medication.";
   const icon = medication.id === "concerta" ? "med-detail-labs" : "med-detail-pill";
   const iconClass = medication.id === "concerta" ? "medication-accordion__glyph--labs" : "medication-accordion__glyph--pill";
-  const selectedTimes = [...detail.times];
-
-  return `<article class="medication-accordion ${expanded ? "expanded" : ""}">
-    <button class="medication-accordion__trigger ${medication.id === "escitalopram" ? "medication-accordion__trigger--primary" : ""}" data-detail-medication="${escapeHTML(medication.id)}" aria-expanded="${expanded}">
+  return `<article class="medication-accordion ${expanded ? "expanded" : ""} ${showMissing ? "medication-accordion--invalid" : ""}" id="detail-${escapeHTML(medication.id)}">
+    <button class="medication-accordion__trigger ${complete && !expanded ? "medication-accordion__trigger--primary" : ""}" data-detail-medication="${escapeHTML(medication.id)}" aria-expanded="${expanded}">
       <span class="medication-accordion__icon">${asset(icon, iconClass)}</span>
-      <span class="medication-accordion__title"><strong>${escapeHTML(medication.name)}</strong><small>${escapeHTML(subtitle)}</small></span>
+      <span class="medication-accordion__title"><strong>${escapeHTML(medication.name)}</strong><small class="${showMissing ? "medication-accordion__missing" : ""}">${showMissing ? "Missing details" : escapeHTML(subtitle)}</small></span>
       ${asset(expanded ? "med-detail-chevron-up" : "chevron-down", "medication-accordion__chevron")}
     </button>
     ${expanded ? `<div class="medication-accordion__content">
-      <img class="medication-accordion__divider" src="./assets/figma/med-detail-divider.svg" alt="">
-      <p class="medication-accordion__description">${escapeHTML(description)}</p>
+      <div class="medication-accordion__intro">
+        <img class="medication-accordion__divider" src="./assets/figma/med-detail-divider.svg" alt="">
+        <p class="medication-accordion__description">${escapeHTML(description)}</p>
+      </div>
       <div class="medication-detail-field">
         <div class="label-row">${asset("med-detail-pill", "medication-detail-label-icon")}<span>Your dose</span></div>
-        <label class="dose-select medication-detail-select">
-          <select data-detail-dose="${escapeHTML(medication.id)}" aria-label="${escapeHTML(medication.name)} dose">
+        <label class="dose-select medication-detail-select ${detail.dose ? "" : "medication-detail-select--muted"} ${missing.dose ? "is-invalid" : ""}">
+          <select data-detail-dose="${escapeHTML(medication.id)}" aria-label="${escapeHTML(medication.name)} dose" aria-invalid="${Boolean(missing.dose)}">
+            <option value="" disabled hidden ${detail.dose ? "" : "selected"}>Select dose</option>
             ${doseOptions.map((dose) => `<option ${detail.dose === dose ? "selected" : ""}>${escapeHTML(dose)}</option>`).join("")}
           </select>
           ${asset("chevron-down")}
         </label>
       </div>
+      ${renderDetailMultiSelect(medication, "times", "When do you take it?", DOSE_TIME_OPTIONS, "9 AM, 3 PM", missing.times)}
+      ${renderDetailMultiSelect(medication, "days", "What days in a week?", WEEKDAY_OPTIONS, "Monday, Wednesday", missing.days)}
       <div class="medication-detail-field">
-        <div class="label-row">${asset("clock")}<span>When do you take it?</span></div>
-        <p class="medication-detail-hint">Separate with a comma or select from dropdown</p>
-        <div class="medication-time-picker">
-          <button class="medication-time-picker__value" data-detail-time-toggle="${escapeHTML(medication.id)}" aria-expanded="${state.detailTimeMenuOpen}">
-            <span>${escapeHTML(selectedTimes.join(", "))}</span>
-            ${asset(state.detailTimeMenuOpen ? "med-detail-chevron-up" : "chevron-down")}
-          </button>
-          ${state.detailTimeMenuOpen ? `<div class="medication-time-menu" role="group" aria-label="Dose times">
-            ${["9 AM", "10 AM", "11 AM", "2 PM", "3 PM", "4 PM", "6 PM"].map((time) => {
-              const selected = detail.times.has(time);
-              return `<button class="medication-time-option ${selected ? "selected" : ""}" data-detail-time="${escapeHTML(medication.id)}" data-time-value="${escapeHTML(time)}" aria-pressed="${selected}">
-                <span>${escapeHTML(time)}</span>${selected ? asset("med-detail-check") : ""}
-              </button>`;
-            }).join("")}
-          </div>` : ""}
-        </div>
-      </div>
-      <div class="medication-detail-field">
-        <div class="label-row">${asset("clock")}<span>When do you refill it?</span></div>
-        <label class="dose-select medication-detail-select medication-detail-select--muted">
-          <select data-detail-refill="${escapeHTML(medication.id)}" aria-label="${escapeHTML(medication.name)} refill timing">
-            ${["1 month", "3 months", "6 months", "12 months"].map((refill) => `<option ${detail.refill === refill ? "selected" : ""}>${refill}</option>`).join("")}
+        <div class="label-row">${asset("med-detail-pill", "medication-detail-label-icon")}<span>How many pills stored</span></div>
+        <label class="dose-select medication-detail-select ${detail.pills ? "" : "medication-detail-select--muted"} ${missing.pills ? "is-invalid" : ""}">
+          <select data-detail-pills="${escapeHTML(medication.id)}" aria-label="How many ${escapeHTML(medication.name)} pills you have stored" aria-invalid="${Boolean(missing.pills)}">
+            <option value="" disabled hidden ${detail.pills ? "" : "selected"}>2</option>
+            ${PILL_COUNT_OPTIONS.map((count) => `<option ${detail.pills === String(count) ? "selected" : ""}>${count}</option>`).join("")}
           </select>
           ${asset("chevron-down")}
         </label>
@@ -243,24 +361,103 @@ function renderMedicationDetail(medication, subtitle) {
   </article>`;
 }
 
+const DOSE_TIME_OPTIONS = ["9 AM", "10 AM", "11 AM", "2 PM", "3 PM", "4 PM", "6 PM"];
+const WEEKDAY_OPTIONS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const PILL_COUNT_OPTIONS = Array.from({ length: 120 }, (_, index) => index + 1);
+
+// Multi-select field used for "When do you take it?" (times) and "What days in a week?" (days).
+// Users can type values separated by commas, or tick them in the dropdown menu.
+function renderDetailMultiSelect(medication, kind, label, options, placeholder, invalid) {
+  const detail = getMedicationDetailState(medication);
+  const values = detail[kind];
+  const open = state.detailOpenMenu === kind;
+  const menuOptions = sortDetailValues(kind, [...new Set([...options, ...values])]);
+  const id = escapeHTML(medication.id);
+  return `<div class="medication-detail-field">
+    <div class="label-row">${asset("clock")}<span>${label}</span></div>
+    <p class="medication-detail-hint">Separate with a comma or select from dropdown</p>
+    <div class="medication-time-picker">
+      <div class="medication-time-picker__value ${open ? "open" : ""} ${invalid ? "is-invalid" : ""}">
+        <input data-detail-text="${kind}" data-detail-id="${id}" value="${escapeHTML(sortDetailValues(kind, [...values]).join(", "))}" placeholder="${placeholder}" aria-label="${label}" aria-invalid="${Boolean(invalid)}" autocomplete="off">
+        <button type="button" data-detail-menu-toggle="${kind}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} options">${asset(open ? "med-detail-chevron-up" : "chevron-down")}</button>
+      </div>
+      ${open ? `<div class="medication-time-menu" role="group" aria-label="${label}">
+        ${menuOptions.map((option) => {
+          const selected = values.has(option);
+          return `<button class="medication-time-option ${selected ? "selected" : ""}" data-detail-option="${kind}" data-detail-id="${id}" data-option-value="${escapeHTML(option)}" aria-pressed="${selected}">
+            <span>${escapeHTML(option)}</span>${selected ? asset("med-detail-check") : ""}
+          </button>`;
+        }).join("")}
+      </div>` : ""}
+    </div>
+  </div>`;
+}
+
+function timeToMinutes(time) {
+  const match = /^(\d{1,2})(?::(\d{2}))? (AM|PM)$/.exec(time);
+  if (!match) return 0;
+  const hour = Number(match[1]) % 12 + (match[3] === "PM" ? 12 : 0);
+  return hour * 60 + Number(match[2] || 0);
+}
+
+function sortDetailValues(kind, values) {
+  return kind === "times"
+    ? [...values].sort((a, b) => timeToMinutes(a) - timeToMinutes(b))
+    : [...values].sort((a, b) => WEEKDAY_OPTIONS.indexOf(a) - WEEKDAY_OPTIONS.indexOf(b));
+}
+
+// "9am", "9 AM", "3:30pm", or a bare hour ("9" → 9 AM, "3" → 3 PM) → "9 AM" / "3:30 PM".
+function parseTime(token) {
+  const match = /^(\d{1,2})(?::(\d{2}))?\s*(a|p)?\.?\s*m?\.?$/i.exec(token);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minutes = match[2] || "00";
+  if (hour < 1 || hour > 12 || Number(minutes) > 59) return null;
+  const meridiem = match[3] ? (match[3].toLowerCase() === "a" ? "AM" : "PM") : hour >= 6 && hour < 12 ? "AM" : "PM";
+  return `${hour}${minutes === "00" ? "" : `:${minutes}`} ${meridiem}`;
+}
+
+// "mon", "Tue", "thursday", plus "daily" / "every day" and "weekdays" / "weekends".
+function parseDays(token) {
+  const text = token.toLowerCase().replace(/\s+/g, " ");
+  if (["daily", "every day", "everyday", "all"].includes(text)) return WEEKDAY_OPTIONS;
+  if (text === "weekdays") return WEEKDAY_OPTIONS.slice(0, 5);
+  if (text === "weekends") return WEEKDAY_OPTIONS.slice(5);
+  const day = text.length >= 2 && WEEKDAY_OPTIONS.find((option) => option.toLowerCase().startsWith(text));
+  return day ? [day] : null;
+}
+
+function parseDetailText(kind, text) {
+  const values = new Set();
+  const unknown = [];
+  text.split(",").map((token) => token.trim()).filter(Boolean).forEach((token) => {
+    const parsed = kind === "times" ? parseTime(token) : parseDays(token);
+    if (!parsed) unknown.push(token);
+    else [].concat(parsed).forEach((value) => values.add(value));
+  });
+  return { values, unknown };
+}
+
 function renderDetails() {
-  const detailItems = medicationDetailItems.map(({ id, subtitle }) => ({
-    medication: medications.find((item) => item.id === id),
-    subtitle,
-  }));
-  if (!detailItems.some(({ medication }) => medication.id === state.selectedMedication.id)) {
-    detailItems.push({ medication: state.selectedMedication, subtitle: state.selectedMedication.detail || state.selectedMedication.dose });
-  }
+  const picked = getPickedMedications();
+  const incomplete = picked.filter((medication) => !isDetailComplete(medication));
+  const error = state.detailErrors && incomplete.length
+    ? `<p class="form-error" role="alert">${asset("warning")}<span>Fill in every detail for ${escapeHTML(listNames(incomplete.map((medication) => medication.name)))} before continuing.</span></p>`
+    : "";
   return `<section class="screen screen--details">
     <div class="flow-content">
       <header class="topbar">${iconButton("back", "back", "Go back")}<h1>Medication details</h1><span class="step">Step 2 of 3</span></header>
       ${progress(2)}
       <div class="medication-detail-list">
-        ${detailItems.map(({ medication, subtitle }) => renderMedicationDetail(medication, subtitle)).join("")}
+        ${picked.map((medication) => renderMedicationDetail(medication, medication.detail || medication.dose)).join("")}
       </div>
     </div>
-    <div class="footer-action"><button class="primary" data-action="to-refills">Continue</button></div>
+    <div class="footer-action">${error}<button class="primary" data-action="to-refills">Continue</button></div>
   </section>`;
+}
+
+function listNames(names) {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 function renderRefills() {
@@ -595,6 +792,7 @@ function setScreen(screen) {
   state.screen = screen;
   state.modal = null;
   state.search = screen === "pick" ? state.search : "";
+  state.searchOpen = false;
   render();
   window.scrollTo({ top: 0, behavior: "instant" });
 }
@@ -604,17 +802,21 @@ function back() {
   setScreen(previous[state.screen] || "signin");
 }
 
-function addSelectedMedication() {
-  const medication = state.selectedMedication;
-  const existing = state.meds.some((item) => item.id === medication.id);
-  const newMedication = {
-    ...medication,
-    prescribedDose: state.dose,
-    time: [...state.times].join(", ") || "Morning",
-    days: 5,
-  };
-  if (existing) state.meds = state.meds.map((item) => item.id === medication.id ? newMedication : item);
-  else state.meds = [...state.meds, newMedication];
+function addPickedMedications() {
+  getPickedMedications().forEach((medication) => {
+    const detail = getMedicationDetailState(medication);
+    const newMedication = {
+      ...medication,
+      prescribedDose: detail.dose,
+      time: sortDetailValues("times", detail.times).join(", "),
+      daysOfWeek: sortDetailValues("days", detail.days),
+      pillsStored: Number(detail.pills),
+      days: 5,
+    };
+    const existing = state.meds.some((item) => item.id === medication.id);
+    if (existing) state.meds = state.meds.map((item) => item.id === medication.id ? newMedication : item);
+    else state.meds = [...state.meds, newMedication];
+  });
 }
 
 function showPicker() {
@@ -713,8 +915,26 @@ function startSensorEvents() {
 app.addEventListener("input", (event) => {
   if (event.target.matches('[data-input="search"]')) {
     state.search = event.target.value;
-    const cards = document.querySelector("#picker-cards");
-    if (cards) cards.innerHTML = renderPickerCards();
+    state.searchOpen = true;
+    state.searchActive = 0;
+    updateSearchUI();
+  }
+});
+
+app.addEventListener("keydown", (event) => {
+  if (!event.target.matches("[data-input='search']")) return;
+  const results = searchCatalog(state.search);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!state.searchOpen) { state.searchOpen = true; state.searchActive = 0; }
+    else if (results.length) state.searchActive = (state.searchActive + (event.key === "ArrowDown" ? 1 : -1) + results.length) % results.length;
+    updateSearchUI();
+  } else if (event.key === "Enter" && state.searchOpen && results.length) {
+    event.preventDefault();
+    chooseSearchResult(results[state.searchActive]);
+  } else if (event.key === "Escape" && state.searchOpen) {
+    event.preventDefault();
+    closeSearch();
   }
 });
 
@@ -725,9 +945,18 @@ app.addEventListener("change", (event) => {
     const medicationId = event.target.dataset.detailDose;
     state.medicationDetails[medicationId].dose = event.target.value;
     if (medicationId === state.activeMedicationDetail) state.dose = event.target.value;
+    render();
   }
-  if (event.target.matches("[data-detail-refill]")) {
-    state.medicationDetails[event.target.dataset.detailRefill].refill = event.target.value;
+  if (event.target.matches("[data-detail-text]")) {
+    const kind = event.target.dataset.detailText;
+    const { values, unknown } = parseDetailText(kind, event.target.value);
+    state.medicationDetails[event.target.dataset.detailId][kind] = values;
+    if (unknown.length) toast(`Couldn't read "${unknown.join(", ")}". Try ${kind === "times" ? "9 AM, 3 PM" : "Monday, Wednesday"}.`);
+    else render();
+  }
+  if (event.target.matches("[data-detail-pills]")) {
+    state.medicationDetails[event.target.dataset.detailPills].pills = event.target.value;
+    render();
   }
 });
 
@@ -762,8 +991,11 @@ app.addEventListener("submit", (event) => {
       type: "refill",
       category: "All",
     };
-    state.dose = dose;
     medications.push(state.selectedMedication);
+    state.pickedMedications = [...state.pickedMedications, state.selectedMedication.id];
+    state.activeMedicationDetail = state.selectedMedication.id;
+    state.detailOpenMenu = null;
+    state.detailErrors = false;
     setScreen("details");
   } else if (kind === "other-symptom") {
     const effect = form.querySelector("#other-effect").value.trim();
@@ -778,6 +1010,11 @@ app.addEventListener("submit", (event) => {
 });
 
 app.addEventListener("click", (event) => {
+  if (state.searchOpen && !event.target.closest(".search-combobox")) closeSearch();
+  if (event.target.matches("[data-input='search']") && state.search && !state.searchOpen) {
+    state.searchOpen = true;
+    updateSearchUI();
+  }
   const target = event.target.closest("button, a, [data-action='dismiss-modal']");
   if (!target) return;
   if (target.matches("[data-action='dismiss-modal']")) {
@@ -791,23 +1028,50 @@ app.addEventListener("click", (event) => {
   if (target.matches("[data-action='invite']")) { state.modal = "invite"; render(); return; }
   if (target.matches("[data-action='apple']")) { setScreen("today"); return; }
   if (target.matches("[data-action='close-modal']")) { state.modal = null; render(); return; }
-  if (target.matches("[data-action='manual']")) { state.modal = "manual"; render(); return; }
+  if (target.matches("[data-action='manual']")) { state.searchOpen = false; state.modal = "manual"; render(); return; }
+  if (target.matches("[data-action='toggle-search']")) {
+    state.searchOpen = !state.searchOpen;
+    state.searchActive = 0;
+    updateSearchUI();
+    if (state.searchOpen) document.querySelector("[data-input='search']")?.focus();
+    return;
+  }
+  if (target.matches("[data-search-option]")) {
+    chooseSearchResult(searchCatalog(state.search)[Number(target.dataset.searchOption)]);
+    return;
+  }
   if (target.matches("[data-action='other-symptom']")) { state.modal = "other-symptom"; render(); return; }
   if (target.matches("[data-action='start-add']")) { showPicker(); return; }
   if (target.matches("[data-action='to-details']")) {
-    state.activeMedicationDetail = state.selectedMedication.id;
-    const detail = getMedicationDetailState(state.selectedMedication);
-    state.dose = detail.dose;
-    state.times = new Set(detail.times);
-    state.detailTimeMenuOpen = state.activeMedicationDetail === "sertraline";
+    const picked = getPickedMedications();
+    if (!picked.length) { toast("Pick at least one medication to continue."); return; }
+    // The first medication opens automatically so the user can start filling it in.
+    state.activeMedicationDetail = picked[0].id;
+    state.selectedMedication = picked[0];
+    state.detailOpenMenu = null;
+    state.detailErrors = false;
     setScreen("details");
     return;
   }
-  if (target.matches("[data-action='to-refills']")) { setScreen("refills"); return; }
+  if (target.matches("[data-action='to-refills']")) {
+    const firstIncomplete = getPickedMedications().find((medication) => !isDetailComplete(medication));
+    if (firstIncomplete) {
+      state.detailErrors = true;
+      state.activeMedicationDetail = firstIncomplete.id;
+      state.detailOpenMenu = null;
+      render();
+      document.querySelector(`#detail-${CSS.escape(firstIncomplete.id)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    state.detailErrors = false;
+    setScreen("refills");
+    return;
+  }
   if (target.matches("[data-action='finish-setup']")) {
-    addSelectedMedication();
+    const picked = getPickedMedications();
+    addPickedMedications();
     setScreen("meds");
-    toast(`${state.selectedMedication.name} added to your medications.`);
+    toast(picked.length === 1 ? `${picked[0].name} added to your medications.` : `${listNames(picked.map((medication) => medication.name))} added to your medications.`);
     return;
   }
   if (target.matches("[data-action='toggle-tracking']")) {
@@ -858,7 +1122,7 @@ app.addEventListener("click", (event) => {
     const medication = medications.find((item) => item.id === medicationId) || state.selectedMedication;
     if (state.activeMedicationDetail === medicationId) {
       state.activeMedicationDetail = "";
-      state.detailTimeMenuOpen = false;
+      state.detailOpenMenu = null;
       render();
       return;
     }
@@ -867,27 +1131,33 @@ app.addEventListener("click", (event) => {
     const detail = getMedicationDetailState(medication);
     state.dose = detail.dose;
     state.times = new Set(detail.times);
-    state.detailTimeMenuOpen = false;
+    state.detailOpenMenu = null;
     render();
     return;
   }
-  if (target.matches("[data-detail-time-toggle]")) {
-    state.activeMedicationDetail = target.dataset.detailTimeToggle;
-    state.detailTimeMenuOpen = !state.detailTimeMenuOpen;
+  if (target.matches("[data-detail-menu-toggle]")) {
+    const kind = target.dataset.detailMenuToggle;
+    state.detailOpenMenu = state.detailOpenMenu === kind ? null : kind;
     render();
     return;
   }
-  if (target.matches("[data-detail-time]")) {
-    const medicationId = target.dataset.detailTime;
-    const detail = state.medicationDetails[medicationId];
-    const time = target.dataset.timeValue;
-    detail.times.has(time) ? detail.times.delete(time) : detail.times.add(time);
-    if (medicationId === state.activeMedicationDetail) state.times = new Set(detail.times);
+  if (target.matches("[data-detail-option]")) {
+    const kind = target.dataset.detailOption;
+    const medicationId = target.dataset.detailId;
+    const values = state.medicationDetails[medicationId][kind];
+    const value = target.dataset.optionValue;
+    values.has(value) ? values.delete(value) : values.add(value);
+    if (kind === "times" && medicationId === state.activeMedicationDetail) state.times = new Set(values);
     render();
     return;
   }
   if (target.matches("[data-medication]")) {
-    state.selectedMedication = medications.find((medication) => medication.id === target.dataset.medication) || state.selectedMedication;
+    const id = target.dataset.medication;
+    state.pickedMedications = state.pickedMedications.includes(id)
+      ? state.pickedMedications.filter((pickedId) => pickedId !== id)
+      : [...state.pickedMedications, id];
+    const first = getPickedMedications()[0];
+    if (first) state.selectedMedication = first;
     render();
     return;
   }

@@ -58,8 +58,46 @@ button {
   flex-direction: column;
 }
 
-.screen--today {
+.screen--today,
+.screen--pick,
+.screen--details {
   font-family: "Stack Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.screen--pick .topbar h1,
+.screen--details .topbar h1,
+.screen--pick .screen-title {
+  font-family: "Stack Sans Headline", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.screen--pick .topbar h1,
+.screen--details .topbar h1 {
+  line-height: normal;
+}
+
+.screen--pick .screen-title {
+  line-height: 30px;
+}
+
+.screen--pick .step,
+.screen--details .step {
+  font-weight: 300;
+}
+
+.screen--pick .flow-content {
+  gap: 12px;
+}
+
+.screen--pick .progress,
+.screen--details .progress {
+  margin: 0;
+}
+
+.screen--pick .footer-action .primary,
+.screen--details .footer-action .primary {
+  font-weight: 500;
 }
 
 .screen--signin {
@@ -303,7 +341,7 @@ button {
 }
 
 .progress span.future {
-  background: #d8e1f4;
+  background: rgb(149 177 238 / .35);
 }
 
 .screen-title {
@@ -343,8 +381,8 @@ button {
 
 .medication-accordion__trigger {
   width: 100%;
-  min-height: 66px;
-  padding: 10px 16px;
+  min-height: 76px;
+  padding: 16px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -383,9 +421,10 @@ button {
 
 .medication-accordion__title strong {
   overflow: hidden;
+  color: #000;
   font-size: 20px;
-  font-weight: 600;
-  line-height: 1.15;
+  font-weight: 500;
+  line-height: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -394,9 +433,22 @@ button {
   overflow: hidden;
   color: var(--blue);
   font-size: 12px;
-  line-height: 1.2;
+  font-weight: 300;
+  line-height: normal;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.medication-accordion:not(.expanded) .medication-accordion__trigger--primary .medication-accordion__title strong {
+  color: #f0f3f5;
+}
+
+.medication-accordion__trigger--primary .medication-accordion__chevron {
+  filter: brightness(0) invert(1);
+}
+
+.medication-accordion.expanded .medication-accordion__title strong {
+  color: var(--ink);
 }
 
 .medication-accordion__trigger--primary .medication-accordion__title small {
@@ -416,14 +468,23 @@ button {
 }
 
 .medication-accordion.expanded .medication-accordion__trigger {
-  min-height: 62px;
+  min-height: 0;
+  padding: 16px 16px 12px;
 }
 
 .medication-accordion__content {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   padding: 0 16px;
+}
+
+/* Divider + description close out the top card; 16px below it plus the 16px gap matches the design. */
+.medication-accordion__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
 }
 
 .medication-accordion__divider {
@@ -448,6 +509,7 @@ button {
 .medication-detail-field .label-row {
   color: #626e74;
   font-size: 13px;
+  font-weight: 300;
 }
 
 .medication-detail-label-icon {
@@ -475,14 +537,15 @@ button {
   flex: 0 0 20px;
 }
 
-.medication-detail-select--muted select {
-  color: #626e74;
+.dose-select.medication-detail-select--muted select {
+  color: rgb(51 51 51 / .5);
 }
 
 .medication-detail-hint {
-  margin: -2px 0 0;
+  margin: 0;
   color: #626e74;
   font-size: 13px;
+  font-weight: 300;
   line-height: 19px;
 }
 
@@ -500,13 +563,87 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border: 1.5px solid #95b1ee;
+  border: 1px solid #b5cfe7;
   border-radius: 12px;
   background: var(--mist);
   color: var(--ink);
   font-size: 15px;
   text-align: left;
+}
+
+.medication-time-picker__value.open {
+  border: 1.5px solid #95b1ee;
+}
+
+/* Typed, comma-separated values; the chevron button opens the pick-from-list menu. */
+.medication-time-picker__value input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.medication-time-picker__value input::placeholder {
+  color: rgb(51 51 51 / .5);
+  opacity: 1;
+}
+
+.medication-time-picker__value:focus-within {
+  border-color: #95b1ee;
+}
+
+.medication-time-picker__value button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
   cursor: pointer;
+}
+
+/* Missing-detail highlights after pressing Continue with gaps. */
+.dose-select.is-invalid,
+.medication-time-picker__value.is-invalid {
+  border: 1.5px solid #b94067;
+  background: #fbeef3;
+}
+
+.medication-accordion--invalid {
+  outline: 1.5px solid #b94067;
+  outline-offset: -1.5px;
+}
+
+.medication-accordion__title small.medication-accordion__missing {
+  color: #b94067;
+}
+
+.form-error {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f7d5e0;
+  color: #b94067;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.form-error img {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
 }
 
 .medication-time-picker__value span {
@@ -601,6 +738,112 @@ button {
   font-size: 15px;
 }
 
+/* Search combobox: the results list floats over the chips and grid below. */
+.search-combobox {
+  position: relative;
+  z-index: 5;
+}
+
+.search-combobox.open .search-box {
+  border: 1.5px solid var(--blue);
+  padding-left: 13.5px;
+  padding-right: 11.5px;
+}
+
+.search-box__toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.search-listbox {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: min(380px, 55vh);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--blue-light);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(54 77 133 / .14);
+}
+
+.search-listbox__header {
+  padding: 6px 0 4px 12px;
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+.search-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-option.active,
+.search-option:hover {
+  background: var(--blue-light);
+}
+
+.search-option__name {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.search-option__name strong {
+  font-weight: 500;
+}
+
+.search-option__summary {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 300;
+}
+
+.search-listbox__empty {
+  margin: 0;
+  padding: 9px 12px;
+  color: var(--secondary);
+  font-size: 13px;
+}
+
+.search-listbox__divider {
+  flex: 0 0 1px;
+  height: 1px;
+  background: var(--blue-light);
+}
+
+.search-listbox__manual {
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
 .chip-row {
   display: flex;
   gap: 8px;
@@ -612,6 +855,15 @@ button {
 
 .chip-row::-webkit-scrollbar {
   display: none;
+}
+
+.screen--pick .chip {
+  border: 2px solid rgb(181 207 231 / .2);
+}
+
+.screen--pick .chip.selected {
+  border-color: var(--blue);
+  font-weight: 500;
 }
 
 .chip,
@@ -668,14 +920,21 @@ button {
   background: #d0d9f5;
 }
 
+.med-card__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .med-card__name {
   font-size: 14px;
-  line-height: 18px;
+  line-height: normal;
 }
 
 .med-card__dose {
   font-size: 12px;
-  line-height: 15px;
+  font-weight: 300;
+  line-height: normal;
   color: var(--blue);
 }
 
@@ -691,10 +950,11 @@ button {
   align-items: center;
   gap: 5px;
   border-radius: 10px;
-  padding: 4px 9px;
-  background: #f1f7fcec;
+  padding: 4px 10px 4px 8px;
+  background: rgb(241 247 252 / .92);
   color: var(--ink);
   font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
