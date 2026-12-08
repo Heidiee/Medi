@@ -58,7 +58,12 @@ button {
   flex-direction: column;
 }
 
+.screen--today {
+  font-family: "Stack Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
 .screen--signin {
+  font-family: "Stack Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   padding-top: max(72px, 12.6vh);
   padding-bottom: max(28px, env(safe-area-inset-bottom));
 }
@@ -69,32 +74,10 @@ button {
   gap: 20px;
 }
 
-.brand-mark {
-  width: 128px;
-  height: 72px;
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-}
-
-.brand-mark__tile {
-  width: 72px;
-  height: 72px;
-  border-radius: 20px;
-  background: var(--blue);
-}
-
-.brand-mark__tile + .brand-mark__tile {
-  background: #333;
-  margin-left: -16px;
-}
-
-.brand-mark__heart {
-  position: absolute;
-  width: 24px;
-  height: 24px;
-  left: 52px;
-  top: 45px;
+.brand-logo {
+  display: block;
+  width: 113px;
+  height: 113px;
 }
 
 .hero-title {
@@ -103,6 +86,34 @@ button {
   font-weight: 650;
   letter-spacing: -.8px;
   line-height: 1.18;
+}
+
+.screen--signin .hero-title {
+  font-family: "Stack Sans Headline", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 38px;
+}
+
+.screen--signin .hero-copy {
+  margin: 0;
+  font-weight: 300;
+}
+
+.screen--signin .primary,
+.screen--signin .secondary-button {
+  font-weight: 500;
+}
+
+.screen--signin .secondary-button {
+  gap: 8px;
+  color: var(--ink);
+  background: var(--mist);
+  border: 2px solid rgb(149 177 238 / .1);
+}
+
+.screen--signin .footer-links {
+  color: var(--ink);
 }
 
 .hero-copy {
@@ -1359,74 +1370,123 @@ button {
 .bottom-nav {
   position: fixed;
   z-index: 20;
-  bottom: max(14px, env(safe-area-inset-bottom));
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: min(calc(100% - 40px), 390px);
-  min-height: 64px;
-  padding: 4px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border: 1px solid #ffffff;
-  border-radius: 36px;
-  background: #f7f9fae8;
-  box-shadow: 0 7px 24px #17202b22;
-  backdrop-filter: blur(18px);
-}
-
-.bottom-nav button {
+  width: min(100%, 430px);
+  padding: 0 20px max(8px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.bottom-nav__bar {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  padding: 4px;
+  border: 1px solid rgb(255 253 245 / .9);
+  border-radius: 34px;
+  background: rgb(241 247 252 / .72);
+  box-shadow: 0 1px 1.5px rgb(0 0 0 / .06), 0 8px 12px rgb(0 0 0 / .12);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  pointer-events: auto;
+}
+
+.bottom-nav__bar button {
+  flex: 1 0 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 0;
   border: 0;
   border-radius: 30px;
   background: transparent;
+  color: var(--ink);
   font-size: 10px;
+  font-weight: 510;
+  line-height: normal;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.bottom-nav button.active {
-  background: #e0e5ea;
+.bottom-nav__bar button.active {
+  background: rgb(0 0 0 / .06);
   color: var(--blue);
+  font-weight: 590;
 }
 
-.bottom-nav img {
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
+/* Icons are tinted with the tab's text colour: blue when active, charcoal otherwise. */
+.bottom-nav__icon {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+}
+
+.bottom-nav__icon i {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / 100% 100% no-repeat;
+  mask: var(--icon) center / 100% 100% no-repeat;
+}
+
+.bottom-nav__icon--calendar i {
+  inset: 6.25% 12.5% 8.33%;
+}
+
+.bottom-nav__icon--meds i {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 10.39px;
+  height: 21.58px;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.bottom-nav__home-indicator {
+  width: 139px;
+  height: 5px;
+  border-radius: 100px;
+  background: #000;
 }
 
 .home-header {
   position: relative;
   height: 206px;
   margin: -62px -20px 0;
-  padding: 31px 26px 0;
+  padding: 42px 19.5px 0 19px;
   overflow: hidden;
   background: var(--mist);
 }
 
 .profile-row {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 20px;
 }
 
 .profile-avatar {
-  position: relative;
-  width: 77px;
-  height: 77px;
-  border-radius: 16px;
-  background: #000;
+  flex: 0 0 69px;
+  width: 69px;
+  height: 69px;
 }
 
 .profile-avatar img {
-  position: absolute;
-  width: 24px;
-  height: 24px;
-  right: 7px;
-  bottom: 7px;
+  display: block;
+  width: 69px;
+  height: 69px;
+}
+
+.profile-row > div:nth-child(2) {
+  align-self: center;
 }
 
 .profile-name {
@@ -1438,17 +1498,19 @@ button {
   margin-top: 5px;
   color: var(--blue);
   font-size: 12px;
-  line-height: 15px;
+  font-weight: 300;
+  line-height: 1.2;
 }
 
 .calendar-button {
   margin-left: auto;
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--paper);
   cursor: pointer;
 }
@@ -1467,7 +1529,8 @@ button {
   justify-content: flex-start;
   gap: 7px;
   overflow-x: auto;
-  padding: 0 20px;
+  padding: 0 0 0 0;
+  margin-left: -23px;
   scrollbar-width: none;
 }
 
@@ -1497,7 +1560,33 @@ button {
 }
 
 .week-day strong {
+  color: var(--ink);
   font-size: 17px;
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+
+.week-day--upcoming strong {
+  color: #666;
+}
+
+.week-day.selected strong {
+  color: #fff;
+}
+
+.week-day__missed {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: .75px solid rgb(51 51 51 / .1);
+  border-radius: 6px;
+}
+
+.week-day__missed img {
+  width: 18px;
+  height: 18px;
+  margin: 0;
 }
 
 .week-day.selected small {
@@ -1523,7 +1612,7 @@ button {
 .week-day__today-dot {
   width: 6px;
   height: 6px;
-  margin-top: 7px;
+  margin-top: 0;
   border-radius: 50%;
   background: var(--blue);
 }
@@ -1551,16 +1640,17 @@ button {
   color: var(--ink);
   font-size: 22px;
   font-weight: 500;
-  letter-spacing: -.4px;
+  letter-spacing: 0;
   line-height: normal;
 }
 
 .today-heading {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   color: var(--blue);
   font-size: 13px;
+  font-weight: 300;
 }
 
 .today-heading img {
@@ -1642,15 +1732,28 @@ button {
 
 .dose-copy strong {
   display: block;
+  color: #000;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .dose-copy span {
   display: block;
-  margin-top: 2px;
   color: var(--blue);
   font-size: 12px;
+  font-weight: 300;
+}
+
+.dose-card--taken {
+  background: var(--green);
+}
+
+.dose-card--missed {
+  background: #f7d5e0;
+}
+
+.dose-card--missed .dose-copy span {
+  color: #b94067;
 }
 
 .status-pill {
@@ -1668,8 +1771,18 @@ button {
   height: 24px;
 }
 
-.status-pill--missed {
+.status-pill--missed,
+.status-pill--upcoming {
   border: 1px solid rgb(208 217 245 / 40%);
+}
+
+.status-pill--missed {
+  background: var(--paper);
+}
+
+.status-pill--missed img {
+  width: 22px;
+  height: 22px;
 }
 
 .refill-heading {

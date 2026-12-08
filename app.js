@@ -48,9 +48,8 @@ const state = {
     { ...medications[3], prescribedDose: "1 tablet", time: "Evening", days: 9 },
   ],
   taken: new Set([
+    ...[1, 2, 4].flatMap((day) => ["9 AM", "12 PM", "6 PM"].flatMap((time) => ["sertraline", "concerta"].map((id) => `2026-10-0${day}:${time}:${id}`))),
     "2026-10-05:9 AM:sertraline",
-    "2026-10-05:12 PM:sertraline",
-    "2026-10-05:6 PM:sertraline",
   ]),
   mood: 3,
   moodCaptions: ["Take it gently today.", "One step at a time.", "Today feels okay.", "Today is a good day.", "You're feeling great."],
@@ -71,6 +70,10 @@ const state = {
   toast: "",
 };
 
+// The prototype's "now": Monday, October 5, after the 9 AM dose and before the 12 PM dose.
+const PROTOTYPE_TODAY = 5;
+const PROTOTYPE_PAST_TIMES = new Set(["9 AM"]);
+
 const app = document.querySelector("#app");
 let toastTimer;
 let sensorEvents;
@@ -90,34 +93,35 @@ function nav(active) {
     ["today", "Today", "home"],
     ["calendar", "Calendar", "med-tab-calendar"],
     ["meds", "Meds", "pill"],
-    ["symptoms", "Symptoms", "heartpulse"],
+    ["symptoms", "Symptoms", "nav-heartpulse"],
   ];
-  return `<nav class="bottom-nav" aria-label="Main navigation">
-    ${tabs.map(([id, label, icon]) => `<button class="${active === id ? "active" : ""}" data-tab="${id}" aria-current="${active === id ? "page" : "false"}">
-      ${asset(icon)}<span>${label}</span>
-    </button>`).join("")}
-  </nav>`;
+  return `<div class="bottom-nav">
+    <nav class="bottom-nav__bar" aria-label="Main navigation">
+      ${tabs.map(([id, label, icon]) => `<button class="${active === id ? "active" : ""}" data-tab="${id}" aria-current="${active === id ? "page" : "false"}">
+        <span class="bottom-nav__icon bottom-nav__icon--${id}" style="--icon: url('./assets/figma/${icon}.svg')" aria-hidden="true"><i></i></span><span>${label}</span>
+      </button>`).join("")}
+    </nav>
+    <span class="bottom-nav__home-indicator" aria-hidden="true"></span>
+  </div>`;
 }
 
 function renderSignIn() {
   return `<section class="screen screen--signin" aria-label="Sign in">
     <div class="signin-hero">
-      <div class="brand-mark" aria-hidden="true">
-        <span class="brand-mark__tile"></span><span class="brand-mark__tile"></span>${asset("heart-smile", "brand-mark__heart")}
-      </div>
+      ${asset("logo", "brand-logo", "Medily")}
       <h1 class="hero-title">Stay on track,<br>together.</h1>
       <p class="hero-copy">Reminders and refills, shared with your partner.</p>
     </div>
     <div class="grow"></div>
-    <form class="form-stack" data-form="signin">
-      <div class="field"><label for="email">Email</label><div class="input-wrap"><input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email" required></div></div>
-      <div class="field"><label for="password">Password</label><div class="input-wrap"><input id="password" name="password" type="password" placeholder="••••••••••" autocomplete="current-password" required>${asset("lock", "input-icon")}</div></div>
+    <form class="form-stack" data-form="signin" novalidate>
+      <div class="field"><label for="email">Email</label><div class="input-wrap"><input id="email" name="email" type="email" placeholder="you@example.com" autocomplete="email"></div></div>
+      <div class="field"><label for="password">Password</label><div class="input-wrap"><input id="password" name="password" type="password" placeholder="••••••••••" autocomplete="current-password">${asset("lock", "input-icon")}</div></div>
       <button class="text-button" type="button" data-action="forgot">Forgot password?</button>
       <button class="primary" type="submit">Log in</button>
       <button class="secondary-button" type="button" data-action="apple">${asset("apple")}Continue with Apple</button>
     </form>
     <div class="footer-links">
-      <div>New here? <button data-action="create-account">Create an account</button></div>
+      <div>New here?&nbsp; <button data-action="create-account">Create an account</button></div>
       <button class="link" data-action="invite">Invited as a partner? &nbsp;Enter invite code</button>
     </div>
   </section>`;
@@ -328,8 +332,8 @@ function renderWeekStrip() {
     [1, "T"], [2, "F"], [3, "S"], [4, "S"], [5, "M"], [6, "T"], [7, "W"], [8, "T"], [9, "F"],
   ];
   return `<div class="week-strip">${days.map(([day, weekday]) => {
-    const status = [1, 2, 4].includes(day) ? asset("taken", "week-day__status") : day === 3 ? asset("warning", "week-day__status") : day === 7 ? asset("refill-call", "week-day__status") : day === 5 ? `<i class="week-day__today-dot" aria-label="Today"></i>` : "";
-    return `<button class="week-day ${state.calendarDay === day ? "selected" : ""}" data-day="${day}"><small>${weekday}</small><strong>${day}</strong>${status}</button>`;
+    const status = [1, 2, 4].includes(day) ? asset("taken", "week-day__status") : day === 3 ? `<span class="week-day__missed">${asset("warning")}</span>` : day === 7 ? asset("refill-call", "week-day__status") : day === 5 ? `<i class="week-day__today-dot" aria-label="Today"></i>` : "";
+    return `<button class="week-day ${state.calendarDay === day ? "selected" : ""} ${day > PROTOTYPE_TODAY ? "week-day--upcoming" : ""}" data-day="${day}"><small>${weekday}</small><strong>${day}</strong>${status}</button>`;
   }).join("")}</div>`;
 }
 
@@ -346,7 +350,7 @@ function renderToday() {
   const doseMedications = state.meds.slice(0, 2);
   return `<section class="screen tabs-screen screen--today">
     <header class="home-header">
-      <div class="profile-row"><div class="profile-avatar">${asset("heart-smile-home")}</div>
+      <div class="profile-row"><div class="profile-avatar">${asset("avatar")}</div>
         <div><div class="profile-name">User Name</div><div class="profile-subtitle">Accountability partner for<br>user partner name</div></div>
         <button class="calendar-button" data-tab="calendar" aria-label="Open calendar">${asset("med-tab-calendar")}</button>
       </div>
@@ -363,9 +367,11 @@ function renderToday() {
           ${doseMedications.map((medication) => {
             const doseKey = `${dateKey}:${time}:${medication.id}`;
             const taken = state.taken.has(doseKey);
-            return `<button class="dose-card" data-dose-take="${escapeHTML(doseKey)}" aria-pressed="${taken}" aria-label="${escapeHTML(medication.name)} ${escapeHTML(medication.prescribedDose || medication.dose)} at ${escapeHTML(time)}, ${taken ? "taken" : "not taken"}">
+            const isPast = state.calendarDay < PROTOTYPE_TODAY || (state.calendarDay === PROTOTYPE_TODAY && PROTOTYPE_PAST_TIMES.has(time));
+            const status = taken ? "taken" : isPast ? "missed" : "upcoming";
+            return `<button class="dose-card dose-card--${status}" data-dose-take="${escapeHTML(doseKey)}" aria-pressed="${taken}" aria-label="${escapeHTML(medication.name)} ${escapeHTML(medication.prescribedDose || medication.dose)} at ${escapeHTML(time)}, ${status === "upcoming" ? "not taken yet" : status}">
               <span class="dose-copy"><strong>${escapeHTML(medication.name)}</strong><span>${escapeHTML(medication.prescribedDose || medication.dose)} · 1 tablet</span></span>
-              <span class="status-pill ${taken ? "status-pill--taken" : "status-pill--missed"}">${asset(taken ? "check" : "warning")}</span>
+              <span class="status-pill status-pill--${status}">${status === "taken" ? asset("check") : status === "missed" ? asset("warning") : ""}</span>
             </button>`;
           }).join("")}
         </div>
@@ -783,7 +789,7 @@ app.addEventListener("click", (event) => {
   if (target.matches("[data-action='create-account']")) { showPicker(); return; }
   if (target.matches("[data-action='forgot']")) { state.modal = "forgot"; render(); return; }
   if (target.matches("[data-action='invite']")) { state.modal = "invite"; render(); return; }
-  if (target.matches("[data-action='apple']")) { state.modal = "apple"; render(); return; }
+  if (target.matches("[data-action='apple']")) { setScreen("today"); return; }
   if (target.matches("[data-action='close-modal']")) { state.modal = null; render(); return; }
   if (target.matches("[data-action='manual']")) { state.modal = "manual"; render(); return; }
   if (target.matches("[data-action='other-symptom']")) { state.modal = "other-symptom"; render(); return; }

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="113.048" height="113.048" viewBox="0 0 113.048 113.048" fill="none">
+  <!-- Built from Figma node 343:5216 ("logo"): same positions, rotations and part shapes as the design. -->
+  <defs>
+    <clipPath id="logo-frame"><rect width="113.048" height="113.048"/></clipPath>
+    <!-- Capsule body centred on its own middle: round end at the top, small radius at the bottom. -->
+    <path id="capsule" d="M-18.3705 -7.7798A18.3705 18.3705 0 0 1 18.3705 -7.7798V23.3165Q18.3705 26.1425 15.5445 26.1425H-15.5445Q-18.3705 26.1425 -18.3705 23.3165Z"/>
+    <path id="triangle" d="M2.3733 0.70655C2.9172 -0.235516 4.27696 -0.235517 4.82086 0.706549L7.00273 4.48566C7.54663 5.42773 6.86675 6.60531 5.77895 6.60531H1.41521C0.327404 6.60531 -0.352474 5.42773 0.191427 4.48566L2.3733 0.70655Z" fill="#D0E076"/>
+    <rect id="square" x="-3.1675" y="-3.1675" width="6.335" height="6.335" rx="1.413" fill="#364C84"/>
+  </defs>
+  <g clip-path="url(#logo-frame)">
+    <!-- Confetti: squares -->
+    <use href="#square" transform="translate(68.804 68.264) rotate(13.12)"/>
+    <use href="#square" transform="translate(47.314 68.784) rotate(13.12)"/>
+    <use href="#square" transform="translate(63.084 86.754) rotate(13.12)"/>
+    <!-- Confetti: rounded triangles -->
+    <use href="#triangle" transform="translate(53.522 61.392) rotate(20.37) translate(-3.597 -3.932)"/>
+    <use href="#triangle" transform="translate(46.544 84.384) rotate(-22.49) translate(-3.597 -3.932)"/>
+    <use href="#triangle" transform="translate(62.7255 78.4455) rotate(-2.41) translate(-3.597 -3.932)"/>
+    <!-- Confetti: dots -->
+    <g fill="#B94067">
+      <circle cx="50.476" cy="76.796" r="3.016"/>
+      <circle cx="36.986" cy="70.756" r="3.016"/>
+      <circle cx="55.266" cy="93.716" r="3.016"/>
+      <circle cx="71.779" cy="76.689" r="2.969"/>
+    </g>
+    <!-- Left capsule (Sky Blue) -->
+    <g transform="translate(25.2875 44.847) rotate(-39.73)">
+      <use href="#capsule" fill="#95B1EE"/>
+      <g transform="translate(-0.9905 1.1975)">
+        <ellipse cx="1.72523" cy="2.08091" rx="1.72523" ry="2.00628" fill="#06151E"/>
+        <ellipse cx="10.746" cy="2.00628" rx="1.72523" ry="2.00628" fill="#06151E"/>
+        <path d="M5.71246 7.01767C5.95326 7.58969 6.44721 8.34565 7.95147 8.34565C9.2123 8.34565 9.93576 7.45327 10.2275 6.71226" stroke="#06151E" stroke-width="1.39645" stroke-linecap="round"/>
+      </g>
+    </g>
+    <!-- Right capsule (Lavender Mist) -->
+    <g transform="translate(88.3775 44.847) rotate(-140.27) scale(1 -1)">
+      <use href="#capsule" fill="#D0D9F5"/>
+      <g transform="translate(5.9505 6.88) scale(-1 1) translate(-6.521 -4.8125)">
+        <ellipse cx="1.77748" cy="2.8127" rx="1.77748" ry="2.06704" fill="#000"/>
+        <ellipse cx="11.2654" cy="2.06704" rx="1.77748" ry="2.06704" fill="#000"/>
+        <path d="M8.28883 9.62441C6.54049 9.62441 5.96638 8.74578 5.68652 8.08094L10.9341 7.72598C10.5951 8.58722 9.75425 9.62441 8.28883 9.62441Z" fill="#000" stroke="#000" stroke-width="1.62303" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
+</svg>

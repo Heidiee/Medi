@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="69" height="69" viewBox="0 0 69 69" fill="none">
+  <!-- Built from Figma node 343:5450 (home header avatar). -->
+  <defs>
+    <clipPath id="tile"><rect width="69" height="69" rx="16.5"/></clipPath>
+  </defs>
+  <rect width="69" height="69" rx="16.5" fill="#000"/>
+  <g clip-path="url(#tile)">
+    <g transform="translate(34.5005 42.8625)">
+      <path d="M-18.3705 -7.7798A18.3705 18.3705 0 0 1 18.3705 -7.7798V23.3165Q18.3705 26.1425 15.5445 26.1425H-15.5445Q-18.3705 26.1425 -18.3705 23.3165Z" fill="#95B1EE"/>
+      <g transform="translate(-0.9905 1.1975)">
+        <ellipse cx="1.72523" cy="2.08091" rx="1.72523" ry="2.00628" fill="#06151E"/>
+        <ellipse cx="10.746" cy="2.00628" rx="1.72523" ry="2.00628" fill="#06151E"/>
+        <path d="M5.71246 7.01767C5.95326 7.58969 6.44721 8.34565 7.95147 8.34565C9.2123 8.34565 9.93576 7.45327 10.2275 6.71226" stroke="#06151E" stroke-width="1.39645" stroke-linecap="round"/>
+      </g>
+    </g>
+  </g>
+</svg>
