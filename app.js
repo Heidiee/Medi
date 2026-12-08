@@ -74,14 +74,6 @@ const state = {
   calendarMode: "Month",
   calendarMonth: new Date(2026, 9, 1),
   calendarDay: 5,
-  sensor: {
-    expanded: false,
-    ports: [],
-    selectedPort: "",
-    status: null,
-    reading: null,
-    error: "",
-  },
   modal: null,
   toast: "",
 };
@@ -112,7 +104,7 @@ function isTimeReached(day, time) {
 
 const app = document.querySelector("#app");
 let toastTimer;
-let sensorEvents;
+let arduinoEvents;
 
 function iconButton(action, filename, label) {
   return `<button class="icon-button" data-action="${action}" aria-label="${label}">${asset(filename)}</button>`;
@@ -598,8 +590,7 @@ function renderToday() {
   </section>`;
 }
 
-// One press on the physical medication box marks the partner's next untaken dose for today as taken,
-// whatever the time of day (the prototype has no real clock).
+// A confirmed box press marks the next untaken dose for today.
 function markNextDoseTakenFromBox() {
   const dateKey = doseDateKey(PROTOTYPE_TODAY);
   for (const { time } of DOSE_SCHEDULE) {
@@ -607,29 +598,24 @@ function markNextDoseTakenFromBox() {
       const doseKey = `${dateKey}:${time}:${medication.id}`;
       if (!state.taken.has(doseKey)) {
         state.taken.add(doseKey);
-        const viewingOtherDay = state.screen === "today" && state.calendarDay !== PROTOTYPE_TODAY;
-        toast(`Medication box: ${medication.name} (${time}) marked taken${viewingOtherDay ? " for today" : ""}.`);
+        render();
         return;
       }
     }
   }
-  toast("Medication box pressed: all of today's doses are already marked taken.");
 }
 
-// Turns sensor frames into box presses. New sketches send a running press count, so every press
-// between frames is counted; older sketches only send buttonPressed, so a false → true change counts as one.
-const boxPress = { lastCount: null, lastPressed: null };
+const boxPress = { lastCount: null };
 
-function handleBoxSensorReading(sensors = {}) {
-  let presses = 0;
-  if (Number.isSafeInteger(sensors.buttonPressCount)) {
-    const count = sensors.buttonPressCount;
-    if (boxPress.lastCount !== null && count > boxPress.lastCount) presses = count - boxPress.lastCount;
-    boxPress.lastCount = count; // first frame (or a board reset) just sets the baseline
-  } else if (typeof sensors.buttonPressed === "boolean") {
-    if (boxPress.lastPressed === false && sensors.buttonPressed) presses = 1;
-    boxPress.lastPressed = sensors.buttonPressed;
-  }
+function handleBoxButtonReading(sensors = {}) {
+  const count = sensors.buttonPressCount;
+  if (!Number.isSafeInteger(count)) return;
+  const presses = boxPress.lastCount === null
+    ? count
+    : count > boxPress.lastCount
+      ? count - boxPress.lastCount
+      : 0;
+  boxPress.lastCount = count;
   for (let press = 0; press < presses; press += 1) markNextDoseTakenFromBox();
 }
 
@@ -703,58 +689,8 @@ function renderSymptoms() {
     <article class="signals-card">${rows.map(([label, choices]) => `<div class="signal-row"><span>${label}</span><div class="segments">${choices.map((choice) => `<button class="${state.signals[label] === choice ? "selected" : ""}" data-signal="${label}" data-value="${choice}">${choice}</button>`).join("")}</div></div>`).join("")}</article>
     <div class="label-row">${asset("symptoms-footer-heart")}<span>Any side effects?</span></div>
     <div class="symptom-tags">${[...effects, ...extraEffects].map((effect) => `<button class="symptom-chip ${state.symptoms.has(effect) ? "selected" : ""}" data-symptom="${escapeHTML(effect)}" aria-pressed="${state.symptoms.has(effect)}">${escapeHTML(effect)}</button>`).join("")}<button class="symptom-chip" data-action="other-symptom">+ Other</button></div>
-    ${renderSensorPanel()}
     <div class="footer-action"><button class="primary" data-action="save-checkin">Save check-in</button><p class="safety-note">Thoughts of harming yourself? Call or text 988 any time.</p></div>
     ${nav("symptoms")}
-  </section>`;
-}
-
-function renderSensorPanel() {
-  const connection = state.sensor.status;
-  const statusText = state.sensor.error
-    ? "Needs attention"
-    : connection?.connected
-      ? "Connected"
-      : connection?.state === "connecting"
-        ? "Connecting…"
-        : "Not connected";
-  const reading = state.sensor.reading?.sensors;
-  const metrics = [
-    ["Temperature", reading?.temperatureC, "°C"],
-    ["Humidity", reading?.humidityPercent, "%"],
-    ["Pressure", reading?.pressurePa, "Pa"],
-    ["Altitude", reading?.altitudeM, "m"],
-    ["Light", reading?.lightRaw, "raw"],
-    ["Sound", reading?.soundRaw, "raw"],
-    ["Motion X", reading?.accelerationX, "g"],
-    ["Motion Y", reading?.accelerationY, "g"],
-    ["Motion Z", reading?.accelerationZ, "g"],
-    ["Rotary", reading?.knobRaw, "raw"],
-    ["Button", typeof reading?.buttonPressed === "boolean" ? (reading.buttonPressed ? "Pressed" : "Released") : null, ""],
-  ].filter(([, value]) => value !== undefined && value !== null);
-  return `<section class="sensor-card">
-    <button class="sensor-summary" data-action="toggle-sensor" aria-expanded="${state.sensor.expanded}">
-      <span class="sensor-icon" aria-hidden="true">⌁</span>
-      <span class="sensor-summary-copy"><strong>Sensor kit readings</strong><small>${statusText}</small></span>
-      <span class="sensor-chevron">${state.sensor.expanded ? "−" : "+"}</span>
-    </button>
-    ${state.sensor.expanded ? `<div class="sensor-content">
-      <p class="sensor-note">Temperature, humidity, pressure and motion are environmental readings—not medical measurements.</p>
-      ${state.sensor.error ? `<p class="sensor-error" role="status">${escapeHTML(state.sensor.error)}</p>` : ""}
-      <label class="sensor-port-label" for="sensor-port">USB serial port</label>
-      <div class="sensor-connect-row">
-        <select id="sensor-port" data-input="sensor-port" aria-label="USB serial port">
-          <option value="">${state.sensor.ports.length ? "Select an Arduino port" : "No serial ports found"}</option>
-          ${state.sensor.ports.map((port) => `<option value="${escapeHTML(port.path)}" ${state.sensor.selectedPort === port.path ? "selected" : ""}>${escapeHTML(port.path)}${port.manufacturer ? ` · ${escapeHTML(port.manufacturer)}` : ""}</option>`).join("")}
-        </select>
-        <button class="sensor-refresh" data-action="refresh-sensor-ports" aria-label="Refresh serial ports">↻</button>
-      </div>
-      <div class="sensor-actions">
-        ${connection?.connected ? `<button class="secondary-button sensor-disconnect" data-action="disconnect-sensor">Disconnect</button>` : `<button class="primary sensor-connect" data-action="connect-sensor" ${state.sensor.selectedPort ? "" : "disabled"}>Connect USB</button>`}
-      </div>
-      ${metrics.length ? `<div class="sensor-metrics">${metrics.map(([label, value, unit]) => `<div class="sensor-metric"><span>${label}</span><strong>${typeof value === "number" ? `${Number(value.toFixed(2))} ${unit}`.trim() : value}</strong></div>`).join("")}</div>` : `<p class="sensor-empty">${connection?.connected ? "Waiting for the first sensor frame…" : "Connect the kit to view live readings."}</p>`}
-      ${state.sensor.reading?.receivedAt ? `<p class="sensor-updated">Updated ${new Date(state.sensor.reading.receivedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}</p>` : ""}
-    </div>` : ""}
   </section>`;
 }
 
@@ -878,93 +814,24 @@ function showPicker() {
   setScreen("pick");
 }
 
-async function requestSensorApi(path, options = {}) {
-  const response = await fetch(path, {
-    cache: "no-store",
-    ...options,
-    headers: {
-      ...(options.body ? { "content-type": "application/json" } : {}),
-      ...options.headers,
-    },
-  });
-  let result;
-  try {
-    result = await response.json();
-  } catch {
-    throw new Error(`Sensor backend returned an invalid response (${response.status}).`);
-  }
-  if (!response.ok) throw new Error(result.error || `Sensor backend request failed (${response.status}).`);
-  return result;
-}
-
-async function refreshSensorPorts() {
-  try {
-    const result = await requestSensorApi("/api/sensors/ports");
-    state.sensor.ports = result.ports;
-    if (!state.sensor.ports.some((port) => port.path === state.sensor.selectedPort)) {
-      state.sensor.selectedPort = state.sensor.ports[0]?.path || "";
-    }
-    state.sensor.error = state.sensor.ports.length ? "" : "No serial ports found. Connect the kit and refresh.";
-  } catch (error) {
-    state.sensor.error = `Sensor backend unavailable: ${error.message}`;
-  }
-  if (state.screen === "symptoms" && state.sensor.expanded) render();
-}
-
-async function connectSensor() {
-  if (!state.sensor.selectedPort) {
-    state.sensor.error = "Select an available USB serial port first.";
-    render();
-    return;
-  }
-  state.sensor.error = "";
-  render();
-  try {
-    state.sensor.status = await requestSensorApi("/api/sensors/connect", {
-      method: "POST",
-      body: JSON.stringify({ path: state.sensor.selectedPort }),
-    });
-    state.sensor.error = "";
-  } catch (error) {
-    state.sensor.error = error.message;
-  }
-  render();
-}
-
-async function disconnectSensor() {
-  try {
-    state.sensor.status = await requestSensorApi("/api/sensors/disconnect", { method: "POST" });
-    state.sensor.error = "";
-  } catch (error) {
-    state.sensor.error = error.message;
-  }
-  render();
-}
-
-function startSensorEvents() {
-  if (sensorEvents) return;
+function startArduinoEvents() {
+  if (arduinoEvents) return;
   if (!("EventSource" in window)) {
-    state.sensor.error = "This browser does not support live sensor updates.";
+    console.error("This browser does not support live Arduino button updates.");
     return;
   }
-  sensorEvents = new EventSource("/api/sensors/events");
-  sensorEvents.addEventListener("status", (event) => {
-    state.sensor.status = JSON.parse(event.data);
-    if (state.screen === "symptoms" && state.sensor.expanded) render();
+  arduinoEvents = new EventSource("/api/sensors/events");
+  arduinoEvents.addEventListener("reading", (event) => {
+    const reading = JSON.parse(event.data);
+    handleBoxButtonReading(reading.sensors);
   });
-  sensorEvents.addEventListener("reading", (event) => {
-    state.sensor.reading = JSON.parse(event.data);
-    handleBoxSensorReading(state.sensor.reading.sensors);
-    if (state.screen === "symptoms" && state.sensor.expanded) render();
-  });
-  sensorEvents.addEventListener("error", (event) => {
+  arduinoEvents.addEventListener("error", (event) => {
     if (event.data) {
       const detail = JSON.parse(event.data);
-      state.sensor.error = detail.message;
+      console.error(`Arduino serial frame rejected: ${detail.message}`);
     } else {
-      state.sensor.error = "Live sensor stream interrupted. The browser will retry automatically.";
+      console.error("Arduino event stream interrupted; the browser will retry automatically.");
     }
-    if (state.screen === "symptoms" && state.sensor.expanded) render();
   });
 }
 
@@ -996,7 +863,6 @@ app.addEventListener("keydown", (event) => {
 
 app.addEventListener("change", (event) => {
   if (event.target.matches('[data-input="dose"]')) state.dose = event.target.value;
-  if (event.target.matches('[data-input="sensor-port"]')) state.sensor.selectedPort = event.target.value;
   if (event.target.matches("[data-detail-dose]")) {
     const medicationId = event.target.dataset.detailDose;
     state.medicationDetails[medicationId].dose = event.target.value;
@@ -1146,34 +1012,6 @@ app.addEventListener("click", (event) => {
     toast("Check-in saved. Thanks for checking in.");
     return;
   }
-  if (target.matches("[data-action='toggle-sensor']")) {
-    state.sensor.expanded = !state.sensor.expanded;
-    render();
-    if (state.sensor.expanded) {
-      void refreshSensorPorts();
-      void requestSensorApi("/api/sensors/status").then((status) => {
-        state.sensor.status = status;
-        state.sensor.reading = status.latest;
-        if (state.screen === "symptoms" && state.sensor.expanded) render();
-      }).catch((error) => {
-        state.sensor.error = `Sensor backend unavailable: ${error.message}`;
-        if (state.screen === "symptoms" && state.sensor.expanded) render();
-      });
-    }
-    return;
-  }
-  if (target.matches("[data-action='refresh-sensor-ports']")) {
-    void refreshSensorPorts();
-    return;
-  }
-  if (target.matches("[data-action='connect-sensor']")) {
-    void connectSensor();
-    return;
-  }
-  if (target.matches("[data-action='disconnect-sensor']")) {
-    void disconnectSensor();
-    return;
-  }
   if (target.matches("[data-category]")) {
     state.selectedCategory = target.dataset.category;
     render();
@@ -1298,4 +1136,4 @@ app.addEventListener("click", (event) => {
 });
 
 render();
-startSensorEvents();
+startArduinoEvents();

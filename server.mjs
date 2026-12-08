@@ -3,12 +3,13 @@ import { createReadStream, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SerialPort } from "serialport";
-import { parseSensorLine } from "./sensor-protocol.mjs";
+import { normalizeSensorReading, parseLegacyConfirmationLine, parseSensorLine } from "./sensor-protocol.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const host = process.env.HOST || "127.0.0.1";
 const portNumber = Number(process.env.PORT || 4173);
 const baudRate = Number(process.env.BAUD_RATE || 9600);
+const arduinoVendorIds = new Set(["2341", "2a03"]);
 const maxSerialFrameLength = 4096;
 const maxRequestBodyLength = 2048;
 const publicRootFiles = new Set(["index.html", "app.js", "styles.css"]);
@@ -32,6 +33,12 @@ let serialPort = null;
 let lastReading = null;
 let serialBuffer = "";
 let lastFrameWarningAt = 0;
+let jsonProtocolSeen = false;
+let legacyButtonPressCount = 0;
+let autoConnectInProgress = false;
+let lastArduinoCandidates = "";
+let lastAutoConnectFailure = "";
+let autoConnectTimer;
 const eventClients = new Set();
 
 function sendJson(response, statusCode, value) {
@@ -92,8 +99,21 @@ function consumeSerialData(chunk) {
       rejectSerialFrame(new RangeError(`Serial frame exceeded ${maxSerialFrameLength} characters.`));
       continue;
     }
+    if (line === "STATE -> DONE" && !jsonProtocolSeen) {
+      lastReading = parseLegacyConfirmationLine(line, legacyButtonPressCount);
+      legacyButtonPressCount = lastReading.sensors.buttonPressCount;
+      status.lastError = null;
+      publish("reading", lastReading);
+      publish("status", snapshot());
+      continue;
+    }
+    if (!line.startsWith("{")) continue;
     try {
       lastReading = parseSensorLine(line);
+      jsonProtocolSeen = true;
+      if (Number.isSafeInteger(lastReading.sensors.buttonPressCount)) {
+        legacyButtonPressCount = lastReading.sensors.buttonPressCount;
+      }
       status.lastError = null;
       publish("reading", lastReading);
       publish("status", snapshot());
@@ -122,6 +142,9 @@ async function connectSerial(devicePath) {
   if (serialPort?.isOpen) await disconnectSerial();
 
   serialBuffer = "";
+  jsonProtocolSeen = false;
+  legacyButtonPressCount = 0;
+  lastReading = null;
   const nextPort = new SerialPort({ path: devicePath, baudRate, autoOpen: false });
   serialPort = nextPort;
   status.port = devicePath;
@@ -151,6 +174,14 @@ async function connectSerial(devicePath) {
   }
 
   updateConnection("connected");
+  lastReading = normalizeSensorReading({
+    type: "sensor-reading",
+    timestampMs: Date.now() >>> 0,
+    buttonPressed: false,
+    buttonPressCount: 0,
+  });
+  publish("reading", lastReading);
+  publish("status", snapshot());
   console.info(`Connected to Arduino Sensor Kit on ${devicePath} at ${baudRate} baud.`);
   return snapshot();
 }
@@ -172,6 +203,45 @@ async function disconnectSerial() {
   updateConnection("disconnected");
   console.info("Arduino serial connection closed.");
   return snapshot();
+}
+
+function isArduinoPort(portInfo) {
+  return /arduino/i.test(portInfo.manufacturer || "") ||
+    arduinoVendorIds.has((portInfo.vendorId || "").toLowerCase());
+}
+
+async function autoConnectArduino() {
+  if (autoConnectInProgress || serialPort?.isOpen || status.state === "connecting") return;
+  autoConnectInProgress = true;
+  try {
+    const candidates = (await listPorts()).filter(isArduinoPort);
+    if (candidates.length > 1) {
+      const signature = candidates.map(({ path: devicePath }) => devicePath).sort().join(", ");
+      if (signature !== lastArduinoCandidates) {
+        console.warn(`Multiple Arduino ports found; not connecting automatically: ${signature}`);
+      }
+      lastArduinoCandidates = signature;
+      return;
+    }
+
+    lastArduinoCandidates = "";
+    if (candidates.length === 0) return;
+
+    try {
+      await connectSerial(candidates[0].path);
+      lastAutoConnectFailure = "";
+    } catch (error) {
+      const message = `Unable to auto-connect to Arduino on ${candidates[0].path}: ${error.message}`;
+      if (message !== lastAutoConnectFailure) console.error(message);
+      lastAutoConnectFailure = message;
+    }
+  } catch (error) {
+    const message = `Unable to scan for Arduino serial ports: ${error.message}`;
+    if (message !== lastAutoConnectFailure) console.error(message);
+    lastAutoConnectFailure = message;
+  } finally {
+    autoConnectInProgress = false;
+  }
 }
 
 function readJsonBody(request) {
@@ -306,11 +376,15 @@ const server = createServer((request, response) => {
 
 server.listen(portNumber, host, () => {
   console.info(`Medi sensor backend listening at http://${host}:${portNumber}`);
-  console.info(`Serial baud rate: ${baudRate}. Select the Arduino port in the Symptoms tab.`);
+  console.info(`Serial baud rate: ${baudRate}. Waiting for an Arduino USB connection.`);
+  void autoConnectArduino();
+  autoConnectTimer = setInterval(() => void autoConnectArduino(), 5000);
+  autoConnectTimer.unref();
 });
 
 function shutdown(signal) {
   console.info(`${signal}: shutting down sensor backend.`);
+  clearInterval(autoConnectTimer);
   if (serialPort?.isOpen) {
     serialPort.close((error) => {
       if (error) console.error(`Serial close failed during shutdown: ${error.message}`);
