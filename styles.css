@@ -61,7 +61,8 @@ button {
 .screen--today,
 .screen--pick,
 .screen--details,
-.screen--meds {
+.screen--meds,
+.screen--refill-action {
   font-family: "Stack Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -2703,4 +2704,254 @@ button {
   .reminder-chip {
     font-size: 11px;
   }
+}
+/* Meds › Refills action page (Figma 343:5917) */
+.screen--refill-action {
+  gap: 10px;
+  color: var(--ink);
+}
+
+.refill-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.refill-header__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.screen--refill-action .section-label {
+  font-weight: 300;
+  line-height: normal;
+}
+
+.screen--refill-action .section-label img {
+  object-fit: contain;
+  transform: rotate(45deg);
+}
+
+.refill-header h1 {
+  margin: 0;
+  font-family: "Stack Sans Headline", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.refill-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border-radius: 20px;
+  background: rgb(231 241 171 / .7);
+}
+
+.refill-hero--low {
+  background: #f7d5e0;
+}
+
+.refill-hero p {
+  margin: 0;
+}
+
+.refill-hero__days {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: normal;
+}
+
+.refill-hero__days strong {
+  font-size: 56px;
+  font-weight: 500;
+}
+
+.refill-hero__days span {
+  font-size: 18px;
+}
+
+.refill-hero__action {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 21px;
+}
+
+.refill-hero__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #333;
+  color: white;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: normal;
+}
+
+.refill-hero__badge img {
+  width: 14px;
+  height: 14px;
+}
+
+.screen--refill-action .supply-card__copy {
+  display: flex;
+  flex-direction: column;
+  line-height: normal;
+}
+
+.screen--refill-action .supply-card__copy p {
+  font-weight: 300;
+}
+
+.screen--refill-action .counter strong {
+  font-weight: 500;
+}
+
+.box-pills {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 127px;
+}
+
+.box-pills__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--pill-w));
+  gap: 9.7px var(--gap);
+}
+
+.box-pills__grid i {
+  width: var(--pill-w);
+  height: var(--pill-h);
+  border-radius: 25%;
+  background: var(--blue);
+}
+
+.box-pills__grid i.is-used {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.45px rgb(149 177 238 / .8);
+}
+
+.box-pills__summary {
+  font-size: 10.7px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.screen--refill-action .pharmacy-copy strong {
+  font-weight: 400;
+}
+
+.screen--refill-action .pharmacy-copy span {
+  font-weight: 300;
+}
+
+.store-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.store-tile img,
+.screen--refill-action .phone-link img {
+  width: 20px;
+  height: 20px;
+}
+
+.refill-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--mist);
+}
+
+.card-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 300;
+  line-height: normal;
+}
+
+.card-label img {
+  width: 16px;
+  height: 16px;
+  padding: 2.3px 1.3px;
+}
+
+.refill-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.refill-step.is-done {
+  color: var(--secondary);
+}
+
+.refill-step__box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid #95b1ee;
+  border-radius: 6px;
+}
+
+.refill-step.is-done .refill-step__box {
+  border-color: var(--blue);
+  background: var(--blue);
+}
+
+.refill-step__box img {
+  width: 14px;
+  height: 14px;
+}
+
+.refill-call {
+  margin-top: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--blue);
+  color: white;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: normal;
+  text-decoration: none;
+}
+
+.refill-call img {
+  width: 20px;
+  height: 20px;
 }

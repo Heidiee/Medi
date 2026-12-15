@@ -63,14 +63,18 @@ const state = {
   meds: [
     // Prototype supply: pills left in the box, how many the box holds when full, and doses per day.
     // Each dose marked taken uses one pill. Sertraline starts close to the refill line so a few presses show the alert.
-    { ...medications[0], prescribedDose: "50 mg", time: "Morning", pillsLeft: 11, boxCapacity: 30, dosesPerDay: 3 },
-    { ...medications[2], prescribedDose: "36 mg", time: "Morning", pillsLeft: 17, boxCapacity: 30, dosesPerDay: 3 },
-    { ...medications[3], prescribedDose: "1 tablet", time: "Evening", pillsLeft: 9, boxCapacity: 28, dosesPerDay: 1 },
+    // The pharmacy bottle at home (bottlePills of bottleCapacity) is shown on the refill page and adjusted by hand.
+    { ...medications[0], prescribedDose: "50 mg", time: "Morning", pillsLeft: 11, boxCapacity: 30, dosesPerDay: 3, bottlePills: 20, bottleCapacity: 30 },
+    { ...medications[2], prescribedDose: "36 mg", time: "Morning", pillsLeft: 17, boxCapacity: 30, dosesPerDay: 3, bottlePills: 25, bottleCapacity: 30 },
+    { ...medications[3], prescribedDose: "1 tablet", time: "Evening", pillsLeft: 9, boxCapacity: 28, dosesPerDay: 1, bottlePills: 28, bottleCapacity: 28 },
   ],
   taken: new Set([
     ...[1, 2, 4].flatMap((day) => ["9 AM", "12 PM", "6 PM"].flatMap((time) => ["sertraline", "concerta"].map((id) => `2026-10-0${day}:${time}:${id}`))),
     "2026-10-05:9 AM:sertraline",
   ]),
+  // Meds › Refills page: which medication it shows, and the refill steps ticked per medication.
+  refillMedicationId: "concerta",
+  refillSteps: { concerta: new Set([0]) },
   mood: 3,
   moodCaptions: ["Take it gently today.", "One step at a time.", "Today feels okay.", "Today is a good day.", "You're feeling great."],
   signals: { Sleep: "Worse", Energy: "Normal", Appetite: "Lower" },
@@ -905,6 +909,100 @@ function renderMeds() {
   </section>`;
 }
 
+// What to do when a medication needs refilling, by refill type.
+const REFILL_PLANS = {
+  doctor: {
+    action: "Call your doctor",
+    badge: "Controlled · no refills",
+    locked: true,
+    steps: ["Call Dr. Patel", "Send script to Shoppers", "Confirm it’s in stock", "Pick up with ID"],
+    call: { label: "Call Dr. Patel", tel: "+14165550188" },
+  },
+  refill: {
+    action: "Request a refill at your pharmacy",
+    badge: "Pharmacy refill",
+    steps: ["Call Shoppers for a refill", "Confirm it’s in stock", "Pick up at Shoppers"],
+    call: { label: "Call Shoppers Drug Mart", tel: "+14165550142" },
+  },
+  brand: {
+    action: "Refill the brand at your pharmacy",
+    badge: "Brand only · no generic swap",
+    steps: ["Call Shoppers for a refill", "Ask for the brand, not a generic", "Confirm it’s in stock", "Pick up at Shoppers"],
+    call: { label: "Call Shoppers Drug Mart", tel: "+14165550142" },
+  },
+};
+
+function openRefillPage(medicationId) {
+  state.refillMedicationId = medicationId;
+  setScreen("refill");
+}
+
+// Pills left in the medication box, drawn as small bottles: filled = left, outlined = used.
+function renderBoxPills(left, capacity) {
+  const columns = capacity <= 12 ? 6 : capacity <= 30 ? 10 : 15;
+  const gap = columns === 6 ? 6.8 : 3;
+  const width = (127 - (columns - 1) * gap) / columns;
+  return `<div class="box-pills" role="img" aria-label="${left} pills left in the box, ${capacity - left} used" style="--columns:${columns};--gap:${gap}px;--pill-w:${width.toFixed(2)}px;--pill-h:${(width * 1.125).toFixed(2)}px">
+    <span class="box-pills__grid">${Array.from({ length: capacity }, (_, index) => `<i class="${index < left ? "is-left" : "is-used"}"></i>`).join("")}</span>
+    <span class="box-pills__summary">${left} left · ${capacity - left} used</span>
+  </div>`;
+}
+
+function renderRefillAction() {
+  const medication = state.meds.find((item) => item.id === state.refillMedicationId) || state.meds[0];
+  const plan = REFILL_PLANS[medication.type] || REFILL_PLANS.refill;
+  const supply = medicationSupply(medication);
+  const bottleCapacity = medication.bottleCapacity || 30;
+  const bottlePills = Math.max(0, Math.min(bottleCapacity, medication.bottlePills ?? bottleCapacity));
+  const bottlePercent = Math.round((bottlePills / bottleCapacity) * 100);
+  const done = state.refillSteps[medication.id] || new Set();
+  const counter = (field, value, max, noun) => `<div class="counter">
+    <button data-refill-counter="${field}" data-delta="-1" aria-label="Remove one ${noun}" ${value === 0 ? "disabled" : ""}>${asset("refill-minus")}</button>
+    <strong>${value}</strong>
+    <button data-refill-counter="${field}" data-delta="1" aria-label="Add one ${noun}" ${value === max ? "disabled" : ""}>${asset("refill-plus")}</button>
+  </div>`;
+  return `<section class="screen tabs-screen screen--refill-action">
+    <header class="refill-header">
+      ${iconButton("back", "refill-back", "Back to your medications")}
+      <div class="refill-header__title"><div class="section-label">${asset("pill")}<span>Meds › Refills</span></div><h1>${escapeHTML(medication.name)} ${escapeHTML(medication.prescribedDose || "")}</h1></div>
+    </header>
+    <article class="refill-hero ${supply.low ? "refill-hero--low" : ""}">
+      <p class="refill-hero__days"><strong>${supply.days}</strong><span>day${supply.days === 1 ? "" : "s"} left</span></p>
+      <p class="refill-hero__action">${escapeHTML(plan.action)}</p>
+      <span class="refill-hero__badge">${plan.locked ? asset("refill-lock") : ""}${escapeHTML(plan.badge)}</span>
+    </article>
+    <div class="supply-grid">
+      <article class="supply-card">
+        <div class="supply-illustration"><div class="bottle" role="img" aria-label="Pill bottle, ${bottlePercent} percent full">
+          <span class="bottle-neck"></span><span class="bottle-level" style="height:${bottlePercent}%"></span>
+          <strong class="bottle-percent">${bottlePercent}%</strong><i class="bottle-tick bottle-tick--one"></i><i class="bottle-tick bottle-tick--two"></i><i class="bottle-tick bottle-tick--three"></i>
+        </div></div>
+        <div class="supply-card__copy"><strong>Pills in bottle</strong><p>${bottlePills} left of ${bottleCapacity}</p></div>
+        ${counter("bottlePills", bottlePills, bottleCapacity, "pill from the bottle")}
+      </article>
+      <article class="supply-card">
+        <div class="supply-illustration">${renderBoxPills(supply.pills, supply.capacity)}</div>
+        <div class="supply-card__copy"><strong>Pills left in box</strong><p>${supply.pills} left from ${supply.capacity} added</p></div>
+        ${counter("pillsLeft", supply.pills, supply.capacity, "pill in the box")}
+      </article>
+    </div>
+    <article class="pharmacy-card">
+      <span class="store-tile">${asset("refill-store")}</span>
+      <div class="pharmacy-copy"><strong>Shoppers Drug Mart</strong><span>Queen St W · (416) 555-0142</span></div>
+      <a class="phone-link" href="tel:+14165550142" aria-label="Call Shoppers Drug Mart">${asset("refill-phone")}</a>
+      <span class="pharmacy-edit" aria-hidden="true">${asset("refill-edit-square")}</span>
+    </article>
+    <article class="refill-steps">
+      <div class="card-label">${asset("refill-steps")}<span>Your steps</span></div>
+      ${plan.steps.map((step, index) => `<button class="refill-step ${done.has(index) ? "is-done" : ""}" data-refill-step="${index}" role="checkbox" aria-checked="${done.has(index)}">
+        <span class="refill-step__box">${done.has(index) ? asset("refill-check") : ""}</span><span>${escapeHTML(step)}</span>
+      </button>`).join("")}
+    </article>
+    <a class="refill-call" href="tel:${plan.call.tel}">${asset("refill-phone-white")}<span>${escapeHTML(plan.call.label)}</span></a>
+    ${nav("meds")}
+  </section>`;
+}
+
 function renderRefillAlert(lowMeds) {
   const names = lowMeds.map((medication) => medication.name);
   const title = `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are` : `${names[0]} is`} running low`;
@@ -912,7 +1010,7 @@ function renderRefillAlert(lowMeds) {
     const { days } = medicationSupply(medication);
     return `${medication.name}: ${days === 0 ? "none left" : `${days} day${days === 1 ? "" : "s"} left`}`;
   }).join(" · ");
-  return `<div class="tracking-card meds-supply-card meds-supply-card--refill" role="status">${asset("calendar-warning")}<span class="meds-supply-card__text"><strong>Refill needed · ${escapeHTML(title)}</strong><span>${escapeHTML(detail)}</span></span></div>`;
+  return `<button class="tracking-card meds-supply-card meds-supply-card--refill" data-refill-open="${lowMeds[0].id}">${asset("calendar-warning")}<span class="meds-supply-card__text"><strong>Refill needed · ${escapeHTML(title)}</strong><span>${escapeHTML(detail)}</span></span>${asset("meds-chev", "meds-supply-card__chev")}</button>`;
 }
 
 function renderModal() {
@@ -964,6 +1062,7 @@ function render() {
     calendar: renderCalendar,
     symptoms: renderSymptoms,
     meds: renderMeds,
+    refill: renderRefillAction,
   };
   app.innerHTML = `${(screens[state.screen] || renderSignIn)()}${renderModal()}${state.toast ? `<div class="toast" role="status">${escapeHTML(state.toast)}</div>` : ""}`;
 }
@@ -988,7 +1087,7 @@ function setScreen(screen) {
 }
 
 function back() {
-  const previous = { pick: "meds", details: "pick", refills: "details", calendar: "today", symptoms: "today" };
+  const previous = { refill: "meds", pick: "meds", details: "pick", refills: "details", calendar: "today", symptoms: "today" };
   setScreen(previous[state.screen] || "signin");
 }
 
@@ -1328,12 +1427,27 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (target.matches("[data-med-detail]")) {
-    const medication = state.meds.find((item) => item.id === target.dataset.medDetail);
-    if (medication) {
-      state.selectedMedication = medication;
-      state.dose = medication.prescribedDose || "50 mg";
-      setScreen("details");
-    }
+    if (state.meds.some((item) => item.id === target.dataset.medDetail)) openRefillPage(target.dataset.medDetail);
+    return;
+  }
+  if (target.matches("[data-refill-open]")) { openRefillPage(target.dataset.refillOpen); return; }
+  if (target.matches("[data-refill-counter]")) {
+    const medication = state.meds.find((item) => item.id === state.refillMedicationId);
+    if (!medication) return;
+    const field = target.dataset.refillCounter;
+    const max = field === "bottlePills" ? medication.bottleCapacity || 30 : medicationSupply(medication).capacity;
+    const current = field === "bottlePills" ? medication.bottlePills ?? max : medicationSupply(medication).pills;
+    medication[field] = Math.max(0, Math.min(max, current + Number(target.dataset.delta)));
+    render();
+    return;
+  }
+  if (target.matches("[data-refill-step]")) {
+    const id = state.refillMedicationId;
+    const steps = state.refillSteps[id] || (state.refillSteps[id] = new Set());
+    const index = Number(target.dataset.refillStep);
+    steps.has(index) ? steps.delete(index) : steps.add(index);
+    render();
+    return;
   }
 });
 
