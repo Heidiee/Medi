@@ -45,6 +45,8 @@ const state = {
   search: "",
   searchOpen: false,
   searchActive: 0,
+  // Latest Health Canada lookup for the search box: { query, status: idle|loading|done|error, results }.
+  remoteSearch: { query: "", status: "idle", results: [] },
   dose: "50 mg",
   times: new Set(["9 AM", "11 AM", "3 PM"]),
   activeMedicationDetail: "sertraline",
@@ -188,6 +190,148 @@ function searchCatalog(query) {
     .map(({ entry }) => entry);
 }
 
+// ---- Health Canada Drug Product Database (DPD) ----
+// Live search for the pick page. Free, no key, CORS-enabled: https://health-products.canada.ca/api/documentation/dpd-documentation-en.html
+const DPD_API = "https://health-products.canada.ca/api/drug";
+const DPD_MIN_QUERY = 2;
+const DPD_MAX_RESULTS = 12;
+const dpdCache = new Map(); // query -> grouped brand results
+let dpdTimer = null;
+let dpdRequest = 0;
+
+async function dpdFetch(path, params) {
+  const url = new URL(`${DPD_API}/${path}/`);
+  Object.entries({ lang: "en", type: "json", ...params }).forEach(([key, value]) => url.searchParams.set(key, value));
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Health Canada API ${response.status}`);
+  return response.json();
+}
+
+// "APO-SERTRALINE" -> "Apo-Sertraline", "ZOLOFT" -> "Zoloft"
+function titleCase(text) {
+  return text.toLowerCase().replace(/(^|[\s\-/(])([a-z])/g, (match, lead, letter) => lead + letter.toUpperCase());
+}
+
+// Marketed human products whose brand name contains the query, one result per brand.
+async function searchHealthCanada(query) {
+  const key = query.toLowerCase();
+  if (dpdCache.has(key)) return dpdCache.get(key);
+  const products = await dpdFetch("drugproduct", { brandname: query, status: 2 });
+  const brands = new Map();
+  products.filter((product) => product.class_name === "Human").forEach((product) => {
+    const brand = product.brand_name.trim();
+    if (!brands.has(brand)) brands.set(brand, { source: "dpd", name: titleCase(brand), companies: new Set(), dins: [], drugCodes: [] });
+    brands.get(brand).companies.add(titleCase(product.company_name));
+    brands.get(brand).dins.push(product.drug_identification_number);
+    brands.get(brand).drugCodes.push(product.drug_code);
+  });
+  const results = [...brands.values()]
+    .map((entry) => ({
+      ...entry,
+      summary: `${entry.companies.size > 1 ? `${entry.companies.size} makers` : [...entry.companies][0]} · ${entry.dins.length > 1 ? `${entry.dins.length} DINs` : `DIN ${entry.dins[0]}`}`,
+    }))
+    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(key)) - Number(!b.name.toLowerCase().startsWith(key)) || a.name.localeCompare(b.name))
+    .slice(0, DPD_MAX_RESULTS);
+  dpdCache.set(key, results);
+  return results;
+}
+
+// Debounced so we query once the user pauses typing; stale responses are ignored.
+function scheduleRemoteSearch() {
+  clearTimeout(dpdTimer);
+  const query = state.search.trim();
+  if (query.length < DPD_MIN_QUERY) {
+    state.remoteSearch = { query: "", status: "idle", results: [] };
+    return;
+  }
+  if (state.remoteSearch.query === query && state.remoteSearch.status !== "error") return;
+  const cached = dpdCache.get(query.toLowerCase());
+  if (cached) {
+    state.remoteSearch = { query, status: "done", results: cached };
+    return;
+  }
+  state.remoteSearch = { query, status: "loading", results: [] };
+  const request = ++dpdRequest;
+  dpdTimer = setTimeout(async () => {
+    let next;
+    try {
+      next = { query, status: "done", results: await searchHealthCanada(query) };
+    } catch (error) {
+      console.warn(error);
+      next = { query, status: "error", results: [] };
+    }
+    if (request !== dpdRequest || state.search.trim() !== query) return;
+    state.remoteSearch = next;
+    updateSearchUI();
+  }, 250);
+}
+
+// What the dropdown lists right now: Health Canada results once the query is long enough,
+// the built-in list for short queries or when the API can't be reached.
+function searchResults() {
+  const query = state.search.trim();
+  const remote = state.remoteSearch;
+  if (query.length >= DPD_MIN_QUERY && remote.query === query) {
+    if (remote.status === "done") return remote.results;
+    if (remote.status === "loading") return [];
+  }
+  return searchCatalog(state.search);
+}
+
+function searchSourceLabel(count) {
+  const query = state.search.trim();
+  const remote = state.remoteSearch;
+  const plural = count === 1 ? "" : "s";
+  if (query.length >= DPD_MIN_QUERY && remote.query === query) {
+    if (remote.status === "loading") return "Searching Health Canada…";
+    if (remote.status === "done") return `${count} result${plural} from Health Canada`;
+    if (remote.status === "error") return `Health Canada unavailable · ${count} result${plural} from medication list`;
+  }
+  return `${count} result${plural} from medication list`;
+}
+
+const ATC_CATEGORIES = [
+  ["N06A", "Antidepressants", "med-sertraline"],
+  ["N06B", "ADHD", "med-concerta"],
+  ["G03A", "Birth Control", "med-loestrin"],
+];
+
+function formatStrength(ingredient) {
+  const unit = (value) => value.toLowerCase();
+  let text = `${Number(ingredient.strength) || ingredient.strength} ${unit(ingredient.strength_unit)}`;
+  if (ingredient.dosage_unit) text += `/${ingredient.dosage_value && ingredient.dosage_value !== "1" ? `${ingredient.dosage_value} ` : ""}${unit(ingredient.dosage_unit)}`;
+  return text;
+}
+
+// Turn a Health Canada brand into a pick-page medication: strengths become the dose options.
+async function buildHealthCanadaMedication(entry) {
+  const codes = entry.drugCodes.slice(0, 12);
+  const perProduct = await Promise.all(codes.map(async (id) => {
+    const [ingredients, forms] = await Promise.all([dpdFetch("activeingredient", { id }), dpdFetch("form", { id })]);
+    return { ingredients, form: forms[0]?.pharmaceutical_form_name || "" };
+  }));
+  const classes = await dpdFetch("therapeuticclass", { id: codes[0] }).catch(() => []);
+  const atc = classes[0]?.tc_atc_number || "";
+  const [, category, image] = ATC_CATEGORIES.find(([prefix]) => atc.startsWith(prefix)) || [null, "Other", "med-sertraline"];
+  const doseOptions = [...new Set(perProduct.map(({ ingredients }) => ingredients.map(formatStrength).join(" / ")).filter(Boolean))]
+    .sort((a, b) => parseFloat(a) - parseFloat(b));
+  const forms = [...new Set(perProduct.map(({ form }) => form.toLowerCase()).filter(Boolean))];
+  const ingredientNames = [...new Set(perProduct.flatMap(({ ingredients }) => ingredients.map((item) => titleCase(item.ingredient_name.replace(/\s*\(.*\)$/, "")))))];
+  const range = doseOptions.length > 1 && !doseOptions[0].includes(" / ") ? `${doseOptions[0].split(" ")[0]}–${doseOptions[doseOptions.length - 1]}` : doseOptions[0] || "";
+  return {
+    id: `dpd-${entry.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    name: entry.name,
+    dose: [range, forms[0]].filter(Boolean).join(" "),
+    detail: `${ingredientNames.join(" + ")} · DIN ${entry.dins[0]}`,
+    image,
+    refill: REFILL_LABELS.refill,
+    type: "refill",
+    category,
+    doseOptions: doseOptions.length ? doseOptions : ["As prescribed"],
+    dins: entry.dins,
+  };
+}
+
 // Bold the part of the name that matches what was typed (brand-name matches via an alias stay plain).
 function highlightMatch(name, query) {
   const text = query.trim();
@@ -199,15 +343,16 @@ function highlightMatch(name, query) {
 
 function renderSearchResults() {
   if (!state.searchOpen) return "";
-  const results = searchCatalog(state.search);
+  const results = searchResults();
+  const loading = state.remoteSearch.status === "loading" && state.remoteSearch.query === state.search.trim();
   const active = Math.min(state.searchActive, results.length - 1);
-  return `<div class="search-listbox" id="search-listbox" role="listbox" aria-label="Medication results">
-    <div class="search-listbox__header" role="presentation">${results.length} result${results.length === 1 ? "" : "s"} from medication list</div>
+  return `<div class="search-listbox" id="search-listbox" role="listbox" aria-label="Medication results" aria-busy="${loading}">
+    <div class="search-listbox__header" role="presentation" aria-live="polite">${searchSourceLabel(results.length)}</div>
     ${results.map((entry, index) => `<button type="button" class="search-option ${index === active ? "active" : ""}" id="search-option-${index}" role="option" aria-selected="${index === active}" data-search-option="${index}">
       <span class="search-option__name">${highlightMatch(entry.name, state.search)}</span>
       <span class="search-option__summary">${escapeHTML(entry.summary)}</span>
     </button>`).join("")}
-    ${results.length ? "" : `<p class="search-listbox__empty">No matches for “${escapeHTML(state.search.trim())}”.</p>`}
+    ${results.length || loading ? "" : `<p class="search-listbox__empty">No matches for “${escapeHTML(state.search.trim())}”.</p>`}
     <div class="search-listbox__divider" role="presentation"></div>
     <button type="button" class="search-listbox__manual" data-action="manual">Can't find it? Add manually</button>
   </div>`;
@@ -218,7 +363,7 @@ function renderSearchCombobox() {
   return `<div class="search-combobox ${open ? "open" : ""}">
     <div class="search-box">
       ${asset("search")}
-      <input type="text" placeholder="Search medications" value="${escapeHTML(state.search)}" data-input="search" role="combobox" aria-label="Search medications" aria-autocomplete="list" aria-controls="search-listbox" aria-expanded="${open}" autocomplete="off" ${open && searchCatalog(state.search).length ? `aria-activedescendant="search-option-${state.searchActive}"` : ""}>
+      <input type="text" placeholder="Search medications" value="${escapeHTML(state.search)}" data-input="search" role="combobox" aria-label="Search medications" aria-autocomplete="list" aria-controls="search-listbox" aria-expanded="${open}" autocomplete="off" ${open && searchResults().length ? `aria-activedescendant="search-option-${state.searchActive}"` : ""}>
       <button type="button" class="search-box__toggle" data-action="toggle-search" aria-label="${open ? "Hide" : "Show"} medication list">${asset(open ? "med-detail-chevron-up" : "chevron-down")}</button>
     </div>
     <div id="search-results">${renderSearchResults()}</div>
@@ -229,7 +374,7 @@ function renderSearchCombobox() {
 function updateSearchUI() {
   const combobox = document.querySelector(".search-combobox");
   if (!combobox) return;
-  const results = searchCatalog(state.search);
+  const results = searchResults();
   state.searchActive = Math.max(0, Math.min(state.searchActive, results.length - 1));
   combobox.classList.toggle("open", state.searchOpen);
   combobox.querySelector("#search-results").innerHTML = renderSearchResults();
@@ -250,8 +395,21 @@ function closeSearch() {
 }
 
 // Picking a result ticks its card; results that aren't on the grid yet are added as new cards.
-function chooseSearchResult(entry) {
+async function chooseSearchResult(entry) {
+  if (!entry) return;
   let medication = medications.find((item) => item.id === entry.id || item.name === entry.name);
+  if (!medication && entry.source === "dpd") {
+    state.searchOpen = false;
+    updateSearchUI();
+    try {
+      medication = await buildHealthCanadaMedication(entry);
+    } catch (error) {
+      console.warn(error);
+      medication = { id: `dpd-${entry.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, name: entry.name, dose: "See label", detail: `DIN ${entry.dins[0]}`, image: "med-sertraline", refill: REFILL_LABELS.refill, type: "refill", category: "Other", doseOptions: ["As prescribed"], dins: entry.dins };
+    }
+    if (state.screen !== "pick") return;
+    medications.push(medication);
+  }
   if (!medication) {
     medication = {
       id: `catalog-${entry.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
@@ -840,13 +998,14 @@ app.addEventListener("input", (event) => {
     state.search = event.target.value;
     state.searchOpen = true;
     state.searchActive = 0;
+    scheduleRemoteSearch();
     updateSearchUI();
   }
 });
 
 app.addEventListener("keydown", (event) => {
   if (!event.target.matches("[data-input='search']")) return;
-  const results = searchCatalog(state.search);
+  const results = searchResults();
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     if (!state.searchOpen) { state.searchOpen = true; state.searchActive = 0; }
@@ -959,7 +1118,7 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (target.matches("[data-search-option]")) {
-    chooseSearchResult(searchCatalog(state.search)[Number(target.dataset.searchOption)]);
+    chooseSearchResult(searchResults()[Number(target.dataset.searchOption)]);
     return;
   }
   if (target.matches("[data-action='other-symptom']")) { state.modal = "other-symptom"; render(); return; }
