@@ -1887,6 +1887,29 @@ button {
   padding: 0 0 0 0;
   margin-left: -23px;
   scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.week-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.week-strip.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none; /* follow the pointer freely; snapping resumes on release */
+}
+
+.week-strip .week-day {
+  scroll-snap-align: start;
+}
+
+.week-strip img {
+  -webkit-user-drag: none;
+  pointer-events: none;
 }
 
 .week-day {
@@ -2030,7 +2053,7 @@ button {
   color: #eff1f8;
 }
 
-/* Time-of-day banner: "selected" (Midnight Blue) once that time has been reached, light (Sky Blue) before. */
+/* Time-of-day banner: "selected" (Midnight Blue) for the dose time closest to now, light (Sky Blue) for the rest. */
 .dose-time-heading--reached {
   background: var(--blue);
 }

@@ -201,6 +201,13 @@ function isTimeReached(key, time) {
   return new Date().getHours() >= doseHour(time);
 }
 
+// Today's dose time nearest to the current clock, e.g. "9 AM" at 2:15 AM, "12 PM" at 11 AM.
+function closestDoseTime(now = new Date()) {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  return DOSE_SCHEDULE.reduce((best, { time }) =>
+    Math.abs(doseHour(time) * 60 - minutes) < Math.abs(doseHour(best) * 60 - minutes) ? time : best, DOSE_SCHEDULE[0].time);
+}
+
 const HOME_DOSE_MEDICATIONS = 2; // the home page tracks the first two medications' doses
 
 // "taken" (every dose taken), "missed" (any dose missed), "today", "call" (refill call due) or "".
@@ -862,10 +869,12 @@ function renderToday() {
     <div class="home-content">
       <div class="home-page-title"><div class="today-heading">${personal ? "" : asset("home")}<span>${dayHeading}</span></div><h1>${escapeHTML(dateLabel)}</h1></div>
       ${DOSE_SCHEDULE.map(({ time, icon, label, period, personalIcon }) => {
-        // Banner: dark ("selected") once this time of day has been reached, light before then.
+        // Banner: dark ("selected") for the dose time closest to right now, light for the others.
+        // Missed/taken on the cards still go by whether the time has passed.
         const reached = isTimeReached(selectedKey, time);
+        const current = selectedKey === todayKey() && time === closestDoseTime();
         return `<section class="dose-time-group" aria-label="${escapeHTML(time)} doses">
-        <div class="dose-time-heading ${reached ? "dose-time-heading--reached" : "dose-time-heading--upcoming"}">
+        <div class="dose-time-heading ${current ? "dose-time-heading--reached" : "dose-time-heading--upcoming"}" ${current ? 'aria-current="time"' : ""}>
           ${personal
             ? `<span class="dose-time-heading__period">${period}</span>${asset(personalIcon, "dose-time-heading__icon")}`
             : `<span class="dose-time-heading__copy"><strong>${String(selectedDate.getDate()).padStart(2, "0")}</strong><span>${monthLabelShort}, ${time.replace(" ", "")}</span></span>
@@ -1180,6 +1189,25 @@ function render() {
     refill: renderRefillAction,
   };
   app.innerHTML = `${(screens[state.screen] || renderSignIn)()}${renderModal()}${state.toast ? `<div class="toast" role="status">${escapeHTML(state.toast)}</div>` : ""}`;
+  restoreWeekStripScroll();
+}
+
+// ---- Home week strip: scrolls sideways by dragging (mouse) or swiping (touch), and snaps to whole days. ----
+const WEEK_STRIP_SELECTED_SLOT = 4;
+const weekStripDrag = { pointerId: null, startX: 0, startScroll: 0, lastX: 0, lastTime: 0, velocity: 0, moved: false, suppressClickUntil: 0 };
+
+// The strip is re-drawn on every render, so put it back where the user left it (or centre the selected day).
+function restoreWeekStripScroll() {
+  const strip = document.querySelector("[data-week-strip]");
+  if (!strip) return;
+  if (state.weekStripScroll === null) {
+    const selected = strip.querySelector(".week-day.selected") || strip.querySelector(`[data-day="${todayKey()}"]`);
+    // Figma puts the selected day 4 slots in (x = 173), so the strip snaps on that same 49px grid.
+    if (selected) strip.scrollLeft = selected.offsetLeft - WEEK_STRIP_SELECTED_SLOT * (selected.offsetWidth + 7);
+    state.weekStripScroll = strip.scrollLeft;
+  } else {
+    strip.scrollLeft = state.weekStripScroll;
+  }
 }
 
 function toast(message) {
@@ -1575,6 +1603,54 @@ app.addEventListener("click", (event) => {
   }
 });
 
+app.addEventListener("scroll", (event) => {
+  if (event.target.matches?.("[data-week-strip]")) state.weekStripScroll = event.target.scrollLeft;
+}, true);
+
+// Touch already scrolls natively; mouse and pen get click-and-drag with a short fling.
+app.addEventListener("pointerdown", (event) => {
+  const strip = event.target.closest("[data-week-strip]");
+  if (!strip || event.pointerType === "touch" || event.button !== 0) return;
+  Object.assign(weekStripDrag, { pointerId: event.pointerId, startX: event.clientX, startScroll: strip.scrollLeft, lastX: event.clientX, lastTime: performance.now(), velocity: 0, moved: false });
+});
+
+app.addEventListener("pointermove", (event) => {
+  if (event.pointerId !== weekStripDrag.pointerId) return;
+  const strip = document.querySelector("[data-week-strip]");
+  if (!strip) return;
+  const dx = event.clientX - weekStripDrag.startX;
+  if (!weekStripDrag.moved) {
+    if (Math.abs(dx) < 5) return;
+    weekStripDrag.moved = true;
+    strip.classList.add("is-dragging");
+    strip.setPointerCapture(event.pointerId);
+  }
+  const now = performance.now();
+  weekStripDrag.velocity = (event.clientX - weekStripDrag.lastX) / Math.max(1, now - weekStripDrag.lastTime);
+  weekStripDrag.lastX = event.clientX;
+  weekStripDrag.lastTime = now;
+  strip.scrollLeft = weekStripDrag.startScroll - dx;
+});
+
+function endWeekStripDrag(event) {
+  if (event.pointerId !== weekStripDrag.pointerId) return;
+  weekStripDrag.pointerId = null;
+  if (!weekStripDrag.moved) return; // a plain click picks the day
+  weekStripDrag.suppressClickUntil = performance.now() + 300;
+  const strip = document.querySelector("[data-week-strip]");
+  if (!strip) return;
+  strip.classList.remove("is-dragging");
+  // Carry the drag on a little (fling, capped), then settle exactly on the 49px day grid.
+  const velocity = Math.max(-2.5, Math.min(2.5, weekStripDrag.velocity));
+  const firstDay = strip.querySelector(".week-day");
+  const pitch = firstDay.offsetWidth + 7;
+  const target = strip.scrollLeft - velocity * 160;
+  const snapped = firstDay.offsetLeft + Math.round((target - firstDay.offsetLeft) / pitch) * pitch;
+  strip.scrollTo({ left: Math.max(0, Math.min(strip.scrollWidth - strip.clientWidth, snapped)), behavior: "smooth" });
+}
+app.addEventListener("pointerup", endWeekStripDrag);
+app.addEventListener("pointercancel", endWeekStripDrag);
+
 app.addEventListener("pointerdown", (event) => {
   const toggle = event.target.closest(".view-toggle");
   if (!toggle || event.button !== 0) return;
@@ -1601,6 +1677,20 @@ function endViewToggleDrag(event) {
 }
 app.addEventListener("pointerup", endViewToggleDrag);
 app.addEventListener("pointercancel", endViewToggleDrag);
+
+// Keep the home banners in step with the clock: re-draw when the closest dose time changes or a dose time passes.
+let homeClockSignature = "";
+function homeClockState() {
+  return `${todayKey()}|${closestDoseTime()}|${DOSE_SCHEDULE.map(({ time }) => isTimeReached(todayKey(), time)).join()}`;
+}
+setInterval(() => {
+  const signature = homeClockState();
+  if (signature === homeClockSignature) return;
+  homeClockSignature = signature;
+  const dragging = weekStripDrag.pointerId !== null || viewToggleDrag.pointerId !== null;
+  if (state.screen === "today" && !dragging) render();
+}, 30000);
+homeClockSignature = homeClockState();
 
 render();
 startArduinoEvents();
