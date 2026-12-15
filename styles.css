@@ -2955,3 +2955,100 @@ button {
   width: 20px;
   height: 20px;
 }
+
+/* Home view toggle: partner (group) / personal (person). Figma 343:5238 and 386:2514 */
+.view-toggle {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  gap: 2px;
+  border-radius: 12px;
+  background: #e1e7f5;
+}
+
+.view-toggle__option {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #e1e7f5;
+  cursor: pointer;
+}
+
+.view-toggle__option img {
+  width: 24px;
+  height: 24px;
+  opacity: .5;
+}
+
+.view-toggle__option.is-active {
+  background: var(--paper);
+}
+
+.view-toggle__option.is-active img {
+  opacity: 1;
+}
+
+.view-toggle__option:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* Personal view (Figma 386:2514) */
+.screen--today-personal .today-heading {
+  font-size: 15px;
+}
+
+.screen--today-personal .dose-time-heading {
+  min-height: 58px;
+  padding: 3px 20px;
+}
+
+.dose-time-heading__period {
+  font-size: 22px;
+  line-height: normal;
+}
+
+.screen--today-personal .dose-card {
+  padding: 20px;
+}
+
+.screen--today-personal .dose-copy strong {
+  font-size: 18px;
+}
+
+.screen--today-personal .dose-copy span {
+  font-size: 14px;
+}
+
+.screen--today-personal .status-pill {
+  width: 50px;
+  height: 50px;
+  flex-basis: 50px;
+  border: 0;
+  border-radius: 16.7px;
+  background: transparent;
+}
+
+.screen--today-personal .status-pill::after {
+  inset: -4px;
+}
+
+.screen--today-personal .status-pill img {
+  width: 52px;
+  height: 52px;
+  max-width: none;
+}
+
+.screen--today-personal .status-pill--missed {
+  border: 2.09px solid rgb(208 217 245 / .4);
+  background: var(--paper);
+}
+
+.screen--today-personal .status-pill--missed img {
+  width: 50px;
+  height: 50px;
+}

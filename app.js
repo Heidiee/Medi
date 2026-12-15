@@ -75,6 +75,9 @@ const state = {
   // Meds › Refills page: which medication it shows, and the refill steps ticked per medication.
   refillMedicationId: "concerta",
   refillSteps: { concerta: new Set([0]) },
+  // Home page view: "partner" (accountability partner watching) or "personal" (the user taking the meds).
+  // Both read and write the same doses in state.taken, so a dose ticked in one view shows in the other.
+  homeView: "partner",
   mood: 3,
   moodCaptions: ["Take it gently today.", "One step at a time.", "Today feels okay.", "Today is a good day.", "You're feeling great."],
   signals: { Sleep: "Worse", Energy: "Normal", Appetite: "Lower" },
@@ -92,9 +95,9 @@ const PROTOTYPE_PAST_TIMES = new Set(["9 AM"]);
 
 // The partner's daily schedule shown on the home page.
 const DOSE_SCHEDULE = [
-  { time: "9 AM", icon: "sun", label: "morning" },
-  { time: "12 PM", icon: "twilight", label: "midday" },
-  { time: "6 PM", icon: "nightlight", label: "evening" },
+  { time: "9 AM", icon: "sun", label: "morning", period: "Morning", personalIcon: "personal-sun" },
+  { time: "12 PM", icon: "twilight", label: "midday", period: "Afternoon", personalIcon: "personal-twilight" },
+  { time: "6 PM", icon: "nightlight", label: "evening", period: "Night", personalIcon: "personal-night" },
 ];
 
 // Onboarding shortcut for the prototype: Continue on the medication details page skips the
@@ -740,23 +743,29 @@ function renderToday() {
   const monthLabelShort = new Intl.DateTimeFormat("en", { month: "short" }).format(selectedDate);
   const dateKey = doseDateKey(state.calendarDay);
   const doseMedications = state.meds.slice(0, 2);
-  return `<section class="screen tabs-screen screen--today">
+  const personal = state.homeView === "personal";
+  return `<section class="screen tabs-screen screen--today ${personal ? "screen--today-personal" : ""}">
     <header class="home-header">
-      <div class="profile-row"><div class="profile-avatar">${asset("avatar")}</div>
-        <div><div class="profile-name">User Name</div><div class="profile-subtitle">Accountability partner for<br>user partner name</div></div>
-        <button class="calendar-button" data-tab="calendar" aria-label="Open calendar">${asset("med-tab-calendar")}</button>
+      <div class="profile-row"><div class="profile-avatar">${asset(personal ? "avatar-personal" : "avatar")}</div>
+        <div><div class="profile-name">User Name</div>${personal ? "" : `<div class="profile-subtitle">Accountability partner for<br>user partner name</div>`}</div>
+        <div class="view-toggle" role="group" aria-label="Home view">
+          <button class="view-toggle__option ${personal ? "" : "is-active"}" data-home-view="partner" aria-pressed="${!personal}" aria-label="Partner view">${asset("view-partner")}</button>
+          <button class="view-toggle__option ${personal ? "is-active" : ""}" data-home-view="personal" aria-pressed="${personal}" aria-label="Personal view">${asset("view-personal")}</button>
+        </div>
       </div>
       ${renderWeekStrip()}
     </header>
     <div class="home-content">
-      <div class="home-page-title"><div class="today-heading">${asset("home")}<span>Today</span></div><h1>${escapeHTML(dateLabel)}</h1></div>
-      ${DOSE_SCHEDULE.map(({ time, icon, label }) => {
+      <div class="home-page-title"><div class="today-heading">${personal ? "" : asset("home")}<span>Today</span></div><h1>${escapeHTML(dateLabel)}</h1></div>
+      ${DOSE_SCHEDULE.map(({ time, icon, label, period, personalIcon }) => {
         // Banner: dark ("selected") once this time of day has been reached, light before then.
         const reached = isTimeReached(state.calendarDay, time);
         return `<section class="dose-time-group" aria-label="${escapeHTML(time)} doses">
         <div class="dose-time-heading ${reached ? "dose-time-heading--reached" : "dose-time-heading--upcoming"}">
-          <span class="dose-time-heading__copy"><strong>${String(state.calendarDay).padStart(2, "0")}</strong><span>${monthLabelShort}, ${time.replace(" ", "")}</span></span>
-          ${asset(icon, `dose-time-heading__icon dose-time-heading__icon--${label}`)}
+          ${personal
+            ? `<span class="dose-time-heading__period">${period}</span>${asset(personalIcon, "dose-time-heading__icon")}`
+            : `<span class="dose-time-heading__copy"><strong>${String(state.calendarDay).padStart(2, "0")}</strong><span>${monthLabelShort}, ${time.replace(" ", "")}</span></span>
+          ${asset(icon, `dose-time-heading__icon dose-time-heading__icon--${label}`)}`}
         </div>
         <div class="dose-list">
           ${doseMedications.map((medication) => {
@@ -767,7 +776,7 @@ function renderToday() {
             const statusLabel = { taken: "taken", missed: "missed", upcoming: "not taken yet" }[status];
             return `<div class="dose-card dose-card--${status}">
               <span class="dose-copy"><strong>${escapeHTML(medication.name)}</strong><span>${escapeHTML(medication.prescribedDose || medication.dose)} · 1 tablet</span></span>
-              <button class="status-pill status-pill--${status}" data-dose-take="${escapeHTML(doseKey)}" role="checkbox" aria-checked="${taken}" aria-label="${escapeHTML(medication.name)} at ${escapeHTML(time)}: ${statusLabel}. Tap to mark ${taken ? "not taken" : "taken"}.">${status === "taken" ? asset("check") : status === "missed" ? asset("warning") : ""}</button>
+              <button class="status-pill status-pill--${status}" data-dose-take="${escapeHTML(doseKey)}" role="checkbox" aria-checked="${taken}" aria-label="${escapeHTML(medication.name)} at ${escapeHTML(time)}: ${statusLabel}. Tap to mark ${taken ? "not taken" : "taken"}.">${personal ? asset({ taken: "personal-check", missed: "personal-missed", upcoming: "personal-empty" }[status]) : status === "taken" ? asset("check") : status === "missed" ? asset("warning") : ""}</button>
             </div>`;
           }).join("")}
         </div>
@@ -1401,6 +1410,11 @@ app.addEventListener("click", (event) => {
   }
   if (target.matches("[data-month]")) {
     state.calendarMonth = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth() + Number(target.dataset.month), 1);
+    render();
+    return;
+  }
+  if (target.matches("[data-home-view]")) {
+    state.homeView = target.dataset.homeView;
     render();
     return;
   }
