@@ -60,7 +60,8 @@ button {
 
 .screen--today,
 .screen--pick,
-.screen--details {
+.screen--details,
+.screen--meds {
   font-family: "Stack Sans Text", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -963,40 +964,104 @@ button {
   height: 7px;
 }
 
-.meds-grid .med-card {
-  padding-bottom: 12px;
+/* Meds tab (Figma 343:5760) */
+.meds-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.meds-grid .med-card__image {
-  height: auto;
-  aspect-ratio: 1;
+.meds-header__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.screen--meds .section-label {
+  font-weight: 300;
+  line-height: normal;
+}
+
+.screen--meds .section-label img {
+  object-fit: contain;
+  transform: rotate(45deg);
+}
+
+.screen--meds .screen-title {
+  margin: 0;
+  font-family: "Stack Sans Headline", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: normal;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+
+.meds-add-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--blue);
+  cursor: pointer;
+}
+
+.meds-add-button img,
+.med-card--add .add-circle img {
+  width: 20px;
+  height: 20px;
+}
+
+.meds-card__media {
+  position: relative;
+  display: block;
+}
+
+.meds-card__media .med-card__image {
+  display: block;
+}
+
+.meds-card .badge {
+  top: 8px;
+  left: 8px;
+}
+
+.meds-card .med-card__name {
+  color: var(--ink);
 }
 
 .supply-track {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 10px;
   height: 8px;
-  width: 100%;
-  border-radius: 8px;
-  background: #ffffffc9;
-  margin-top: 2px;
+  border-radius: 4px;
+  background: rgb(241 247 252 / .9);
   overflow: hidden;
 }
 
 .supply-track span {
   display: block;
   height: 100%;
-  width: 30%;
-  border-radius: inherit;
+  border-radius: 4px;
   background: var(--blue);
 }
 
 .med-card--add {
-  min-height: 220px;
+  min-height: 223px;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 1px dashed #91aaf0;
+  border: 1.5px dashed #95b1ee;
   background: transparent;
   color: var(--blue);
+  font-size: 14px;
   text-align: center;
 }
 
@@ -1007,8 +1072,6 @@ button {
   display: grid;
   place-items: center;
   background: var(--blue);
-  color: white;
-  font-size: 27px;
 }
 
 .tracking-card {
@@ -1016,25 +1079,56 @@ button {
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
+  border: 0;
   border-radius: 18px;
-  background: #f0f4d0;
+  background: rgb(231 241 171 / .49);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
 .tracking-card img {
-  width: 22px;
-  height: 22px;
+  flex: none;
+  width: 20px;
+  height: 20px;
 }
 
-.tracking-card span {
-  font-size: 12px;
-  color: var(--secondary);
+.meds-supply-card__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: normal;
 }
 
-.tracking-card strong {
-  display: block;
+.meds-supply-card__text strong {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
+}
+
+.meds-supply-card__text span {
+  font-size: 12px;
+  font-weight: 300;
+}
+
+.meds-supply-card--refill {
+  background: #f7d5e0;
+  cursor: default;
+}
+
+.meds-supply-card--refill strong {
+  color: #b94067;
+}
+
+.meds-card--low .supply-track span {
+  background: #b94067;
+}
+
+.tracking-card .meds-supply-card__chev {
+  width: 16px;
+  height: 16px;
 }
 
 .detail-card {

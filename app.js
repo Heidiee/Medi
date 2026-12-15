@@ -61,9 +61,11 @@ const state = {
   refillsLeft: 5,
   reminder: "3 days before",
   meds: [
-    { ...medications[0], prescribedDose: "50 mg", time: "Morning", days: 5 },
-    { ...medications[2], prescribedDose: "36 mg", time: "Morning", days: 6 },
-    { ...medications[3], prescribedDose: "1 tablet", time: "Evening", days: 9 },
+    // Prototype supply: pills left in the box, how many the box holds when full, and doses per day.
+    // Each dose marked taken uses one pill. Sertraline starts close to the refill line so a few presses show the alert.
+    { ...medications[0], prescribedDose: "50 mg", time: "Morning", pillsLeft: 11, boxCapacity: 30, dosesPerDay: 3 },
+    { ...medications[2], prescribedDose: "36 mg", time: "Morning", pillsLeft: 17, boxCapacity: 30, dosesPerDay: 3 },
+    { ...medications[3], prescribedDose: "1 tablet", time: "Evening", pillsLeft: 9, boxCapacity: 28, dosesPerDay: 1 },
   ],
   taken: new Set([
     ...[1, 2, 4].flatMap((day) => ["9 AM", "12 PM", "6 PM"].flatMap((time) => ["sertraline", "concerta"].map((id) => `2026-10-0${day}:${time}:${id}`))),
@@ -95,6 +97,30 @@ const DOSE_SCHEDULE = [
 // required fields and goes straight to the home page. Set to false to require every detail
 // and continue to the Refills step instead.
 const SKIP_DETAILS_TO_HOME = true;
+
+// The Meds tab warns once any medication has this many days of pills left, or fewer.
+const REFILL_ALERT_DAYS = 3;
+
+function medicationSupply(medication) {
+  const capacity = Math.max(1, medication.boxCapacity || 30);
+  const pills = Math.max(0, Math.min(capacity, medication.pillsLeft ?? capacity));
+  const days = Math.ceil(pills / Math.max(1, medication.dosesPerDay || 1));
+  return { pills, capacity, days, percent: Math.round((pills / capacity) * 100), low: days <= REFILL_ALERT_DAYS };
+}
+
+// Marks a dose taken or not taken and moves one pill out of (or back into) that medication's box.
+// Dose keys look like "2026-10-05:9 AM:sertraline".
+function setDoseTaken(doseKey, taken) {
+  if (state.taken.has(doseKey) === taken) return;
+  taken ? state.taken.add(doseKey) : state.taken.delete(doseKey);
+  const medicationId = doseKey.slice(doseKey.lastIndexOf(":") + 1);
+  const medication = state.meds.find((item) => item.id === medicationId);
+  if (!medication) return;
+  const before = medicationSupply(medication);
+  medication.pillsLeft = Math.max(0, Math.min(before.capacity, before.pills + (taken ? -1 : 1)));
+  const supply = medicationSupply(medication);
+  if (taken && supply.low && !before.low) toast(`${medication.name} is running low: ${supply.days} day${supply.days === 1 ? "" : "s"} left. Time to refill.`);
+}
 
 function doseDateKey(day) {
   return `2026-10-${String(day).padStart(2, "0")}`;
@@ -191,7 +217,7 @@ function searchCatalog(query) {
 }
 
 // ---- Health Canada Drug Product Database (DPD) ----
-// Live search for the pick page. Free, no key, CORS-enabled: https://health-products.canada.ca/api/documentation/dpd-documentation-en.html
+// Documentation contained in: https://health-products.canada.ca/api/documentation/dpd-documentation-en.html
 const DPD_API = "https://health-products.canada.ca/api/drug";
 const DPD_MIN_QUERY = 2;
 const DPD_MAX_RESULTS = 12;
@@ -755,7 +781,7 @@ function markNextDoseTakenFromBox() {
     for (const medication of state.meds.slice(0, 2)) {
       const doseKey = `${dateKey}:${time}:${medication.id}`;
       if (!state.taken.has(doseKey)) {
-        state.taken.add(doseKey);
+        setDoseTaken(doseKey, true);
         render();
         return;
       }
@@ -853,24 +879,40 @@ function renderSymptoms() {
 }
 
 function renderMeds() {
+  const tabImages = { sertraline: "med-tab-sertraline", concerta: "med-tab-concerta", loestrin: "med-tab-loestrin" };
+  const lowMeds = state.meds.filter((medication) => medicationSupply(medication).low);
   return `<section class="screen tabs-screen screen--meds">
-    <header class="calendar-header">
-      <div class="calendar-title-wrap"><div class="section-label">${asset("pill")}<span>Meds</span></div><h1 class="screen-title">Your medications</h1></div>
-      <button class="icon-button add-med-button" data-action="start-add" aria-label="Add medication">${asset("plus")}</button>
+    <header class="meds-header">
+      <div class="meds-header__title"><div class="section-label">${asset("pill")}<span>Meds</span></div><h1 class="screen-title">Your medications</h1></div>
+      <button class="meds-add-button" data-action="start-add" aria-label="Add medication">${asset("meds-plus")}</button>
     </header>
     <div class="medication-grid meds-grid">
-      ${state.meds.map((medication, index) => `<button class="med-card" data-med-detail="${medication.id}">
-        ${asset(medication.id === "sertraline" ? "med-tab-sertraline" : medication.id === "concerta" ? "med-tab-concerta" : medication.id === "loestrin" ? "med-tab-loestrin" : medication.image, "med-card__image", `${escapeHTML(medication.name)} illustration`)}
-        <span class="badge">${asset(index === 1 ? "dot-doctor" : index === 2 ? "dot-brand" : "dot-refill")}${[5, 6, 9][index] || 5} days</span>
-        <span class="supply-track"><span style="width:${[30, 45, 28][index] || 35}%"></span></span>
-        <span class="med-card__name">${escapeHTML(medication.name)}</span>
-        <span class="med-card__dose">${escapeHTML(medication.prescribedDose || medication.dose)} · ${escapeHTML(medication.time || "Morning")}</span>
-      </button>`).join("")}
-      <button class="med-card med-card--add" data-action="start-add"><span class="add-circle">+</span><span>Add medication</span></button>
+      ${state.meds.map((medication) => {
+        const { days, pills, percent, low } = medicationSupply(medication);
+        return `<button class="med-card meds-card ${low ? "meds-card--low" : ""}" data-med-detail="${medication.id}">
+        <span class="meds-card__media">
+          ${asset(tabImages[medication.id] || medication.image, "med-card__image", `${escapeHTML(medication.name)} illustration`)}
+          <span class="badge">${asset(`dot-${medication.type || "refill"}`)}${days} day${days === 1 ? "" : "s"}</span>
+          <span class="supply-track" role="img" aria-label="${pills} pills left, about ${days} day${days === 1 ? "" : "s"}"><span style="width:${percent}%"></span></span>
+        </span>
+        <span class="med-card__text"><span class="med-card__name">${escapeHTML(medication.name)}</span><span class="med-card__dose">${escapeHTML(medication.prescribedDose || medication.dose)} · ${escapeHTML(medication.time || "Morning")}</span></span>
+      </button>`;
+      }).join("")}
+      <button class="med-card med-card--add" data-action="start-add"><span class="add-circle">${asset("meds-plus-card")}</span><span>Add medication</span></button>
     </div>
-    <button class="tracking-card" data-tab="symptoms">${asset("med-tab-heart")}<span><strong>Tracking Sertraline · week 2</strong>Today's check-in isn't done yet</span><b>›</b></button>
+    ${lowMeds.length ? renderRefillAlert(lowMeds) : `<button class="tracking-card meds-supply-card" data-tab="symptoms">${asset("meds-heartpulse")}<span class="meds-supply-card__text"><strong>There’s sufficient medication in the box</strong><span>No need to refill any prescriptions</span></span>${asset("meds-chev", "meds-supply-card__chev")}</button>`}
     ${nav("meds")}
   </section>`;
+}
+
+function renderRefillAlert(lowMeds) {
+  const names = lowMeds.map((medication) => medication.name);
+  const title = `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)} are` : `${names[0]} is`} running low`;
+  const detail = lowMeds.map((medication) => {
+    const { days } = medicationSupply(medication);
+    return `${medication.name}: ${days === 0 ? "none left" : `${days} day${days === 1 ? "" : "s"} left`}`;
+  }).join(" · ");
+  return `<div class="tracking-card meds-supply-card meds-supply-card--refill" role="status">${asset("calendar-warning")}<span class="meds-supply-card__text"><strong>Refill needed · ${escapeHTML(title)}</strong><span>${escapeHTML(detail)}</span></span></div>`;
 }
 
 function renderModal() {
@@ -958,8 +1000,9 @@ function addPickedMedications() {
       prescribedDose: detail.dose,
       time: sortDetailValues("times", detail.times).join(", "),
       daysOfWeek: sortDetailValues("days", detail.days),
-      pillsStored: Number(detail.pills),
-      days: 5,
+      pillsLeft: Number(detail.pills) || 30,
+      boxCapacity: Number(detail.pills) || 30,
+      dosesPerDay: detail.times.size || 1,
     };
     const existing = state.meds.some((item) => item.id === medication.id);
     if (existing) state.meds = state.meds.map((item) => item.id === medication.id ? newMedication : item);
@@ -1264,7 +1307,7 @@ app.addEventListener("click", (event) => {
   }
   if (target.matches("[data-dose-take]")) {
     const key = target.dataset.doseTake;
-    state.taken.has(key) ? state.taken.delete(key) : state.taken.add(key);
+    setDoseTaken(key, !state.taken.has(key));
     render();
     return;
   }
