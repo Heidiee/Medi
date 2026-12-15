@@ -36,6 +36,39 @@ const medicationCatalog = [
 
 const REFILL_LABELS = { refill: "Pharmacy refill", doctor: "Doctor only", brand: "Brand only" };
 
+// ---- Real dates ----
+// Dates are keyed "YYYY-MM-DD" in local time. The app uses the device's real date and clock.
+function dateKey(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function keyToDate(key) {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function addDays(date, days) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+function todayDate() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function todayKey() {
+  return dateKey(todayDate());
+}
+
+// Prototype history: the last few days are filled in so the strip and calendar have something to show.
+// 4, 3 and 1 days ago every dose was taken; 2 days ago was missed.
+function seedTakenDoses() {
+  const today = todayDate();
+  const keys = [-4, -3, -1].flatMap((offset) => ["9 AM", "12 PM", "6 PM"].flatMap((time) =>
+    ["sertraline", "concerta"].map((id) => `${dateKey(addDays(today, offset))}:${time}:${id}`)));
+  return new Set(keys);
+}
+
 const state = {
   screen: "signin",
   selectedMedication: medications[0],
@@ -68,10 +101,7 @@ const state = {
     { ...medications[2], prescribedDose: "36 mg", time: "Morning", pillsLeft: 17, boxCapacity: 30, dosesPerDay: 3, bottlePills: 25, bottleCapacity: 30 },
     { ...medications[3], prescribedDose: "1 tablet", time: "Evening", pillsLeft: 9, boxCapacity: 28, dosesPerDay: 1, bottlePills: 28, bottleCapacity: 28 },
   ],
-  taken: new Set([
-    ...[1, 2, 4].flatMap((day) => ["9 AM", "12 PM", "6 PM"].flatMap((time) => ["sertraline", "concerta"].map((id) => `2026-10-0${day}:${time}:${id}`))),
-    "2026-10-05:9 AM:sertraline",
-  ]),
+  taken: seedTakenDoses(),
   // Meds › Refills page: which medication it shows, and the refill steps ticked per medication.
   refillMedicationId: "concerta",
   refillSteps: { concerta: new Set([0]) },
@@ -83,15 +113,15 @@ const state = {
   signals: { Sleep: "Worse", Energy: "Normal", Appetite: "Lower" },
   symptoms: new Set(["Nausea", "Trouble sleeping"]),
   calendarMode: "Month",
-  calendarMonth: new Date(2026, 9, 1),
-  calendarDay: 5,
+  calendarMonth: new Date(todayDate().getFullYear(), todayDate().getMonth(), 1),
+  // The day shown on the home page, "YYYY-MM-DD". Starts on today.
+  selectedDate: todayKey(),
+  // Horizontal scroll position of the home week strip, kept across re-renders (null = centre on the selected day).
+  weekStripScroll: null,
   modal: null,
   toast: "",
 };
 
-// The prototype's "now": Monday, October 5, after the 9 AM dose and before the 12 PM dose.
-const PROTOTYPE_TODAY = 5;
-const PROTOTYPE_PAST_TIMES = new Set(["9 AM"]);
 
 // The partner's daily schedule shown on the home page.
 const DOSE_SCHEDULE = [
@@ -129,12 +159,74 @@ function setDoseTaken(doseKey, taken) {
   if (taken && supply.low && !before.low) toast(`${medication.name} is running low: ${supply.days} day${supply.days === 1 ? "" : "s"} left. Time to refill.`);
 }
 
-function doseDateKey(day) {
-  return `2026-10-${String(day).padStart(2, "0")}`;
+// ---- Home view toggle: the white thumb slides between partner and personal, by tap or by dragging. ----
+const VIEW_TOGGLE_TRAVEL = 38; // one 36px option + the 2px gap
+const VIEW_TOGGLE_MS = 220;
+const viewToggleDrag = { pointerId: null, startX: 0, startOffset: 0, offset: 0, moved: false, suppressClickUntil: 0 };
+
+function setViewToggleThumb(offset, animate) {
+  const toggle = document.querySelector(".view-toggle");
+  if (!toggle) return;
+  const thumb = toggle.querySelector(".view-toggle__thumb");
+  thumb.classList.toggle("is-dragging", !animate);
+  thumb.style.transform = `translateX(${offset}px)`;
+  // Icons follow the thumb: whichever side it is over shows as active.
+  const personalSide = offset > VIEW_TOGGLE_TRAVEL / 2;
+  toggle.querySelectorAll(".view-toggle__option").forEach((option) => {
+    option.classList.toggle("is-active", (option.dataset.homeView === "personal") === personalSide);
+  });
 }
 
-function isTimeReached(day, time) {
-  return day < PROTOTYPE_TODAY || (day === PROTOTYPE_TODAY && PROTOTYPE_PAST_TIMES.has(time));
+// Slide the thumb first, then switch the page once the motion has finished.
+function switchHomeView(view) {
+  setViewToggleThumb(view === "personal" ? VIEW_TOGGLE_TRAVEL : 0, true);
+  if (view === state.homeView) return;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(() => {
+    state.homeView = view;
+    render();
+  }, reduceMotion ? 0 : VIEW_TOGGLE_MS);
+}
+
+
+function doseHour(time) {
+  const [hour, meridiem] = time.split(" ");
+  return (Number(hour) % 12) + (meridiem === "PM" ? 12 : 0);
+}
+
+// A dose time counts as reached once the real clock passes it (any time on an earlier day).
+function isTimeReached(key, time) {
+  const today = todayKey();
+  if (key !== today) return key < today;
+  return new Date().getHours() >= doseHour(time);
+}
+
+const HOME_DOSE_MEDICATIONS = 2; // the home page tracks the first two medications' doses
+
+// "taken" (every dose taken), "missed" (any dose missed), "today", "call" (refill call due) or "".
+function dayStatus(key) {
+  const today = todayKey();
+  if (key === today) return "today";
+  if (key < today) {
+    const doses = DOSE_SCHEDULE.flatMap(({ time }) => state.meds.slice(0, HOME_DOSE_MEDICATIONS).map((medication) => `${key}:${time}:${medication.id}`));
+    return doses.every((dose) => state.taken.has(dose)) ? "taken" : "missed";
+  }
+  return refillEvents().some((event) => event.kind === "call" && event.key === key) ? "call" : "";
+}
+
+// Upcoming refill dates worked out from each medication's pill count.
+function refillEvents() {
+  const today = todayDate();
+  return state.meds.flatMap((medication) => {
+    const { days } = medicationSupply(medication);
+    const callIn = Math.max(1, days - REFILL_ALERT_DAYS);
+    const doctor = medication.type === "doctor";
+    return [
+      { kind: "call", key: dateKey(addDays(today, callIn)), icon: doctor ? "calendar-doctor" : "calendar-store", tint: doctor ? "#e7f1ab" : "", text: `${doctor ? "Call Dr. Patel" : "Call pharmacy"} · ${medication.name}` },
+      { kind: "runout", key: dateKey(addDays(today, Math.max(1, days))), icon: "calendar-tag", tint: "#d0dcf2", text: `${medication.name} runs out` },
+    ];
+  }).concat({ kind: "visit", key: dateKey(addDays(today, 23)), icon: "calendar-visit", tint: "", text: "Dr. Patel visit" })
+    .sort((a, b) => a.key.localeCompare(b.key));
 }
 
 const app = document.querySelector("#app");
@@ -727,28 +819,40 @@ function renderRefills() {
   </section>`;
 }
 
+const WEEK_STRIP_RANGE = 21; // days shown either side of today; drag the strip to see them
+
 function renderWeekStrip() {
-  const days = [
-    [1, "T"], [2, "F"], [3, "S"], [4, "S"], [5, "M"], [6, "T"], [7, "W"], [8, "T"], [9, "F"],
-  ];
-  return `<div class="week-strip">${days.map(([day, weekday]) => {
-    const status = [1, 2, 4].includes(day) ? asset("taken", "week-day__status") : day === 3 ? `<span class="week-day__missed">${asset("warning")}</span>` : day === 7 ? asset("refill-call", "week-day__status") : day === 5 ? `<i class="week-day__today-dot" aria-label="Today"></i>` : "";
-    return `<button class="week-day ${state.calendarDay === day ? "selected" : ""} ${day > PROTOTYPE_TODAY ? "week-day--upcoming" : ""}" data-day="${day}"><small>${weekday}</small><strong>${day}</strong>${status}</button>`;
+  const today = todayDate();
+  const todayK = dateKey(today);
+  const weekday = new Intl.DateTimeFormat("en", { weekday: "narrow" });
+  const label = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" });
+  const days = Array.from({ length: WEEK_STRIP_RANGE * 2 + 1 }, (_, index) => addDays(today, index - WEEK_STRIP_RANGE));
+  return `<div class="week-strip" data-week-strip>${days.map((date) => {
+    const key = dateKey(date);
+    const status = dayStatus(key);
+    const marker = status === "taken" ? asset("taken", "week-day__status")
+      : status === "missed" ? `<span class="week-day__missed">${asset("warning")}</span>`
+      : status === "call" ? asset("refill-call", "week-day__status")
+      : status === "today" ? `<i class="week-day__today-dot"></i>` : "";
+    return `<button class="week-day ${state.selectedDate === key ? "selected" : ""} ${key > todayK ? "week-day--upcoming" : ""}" data-day="${key}" aria-pressed="${state.selectedDate === key}" aria-label="${label.format(date)}${key === todayK ? ", today" : ""}"><small>${weekday.format(date)}</small><strong>${date.getDate()}</strong>${marker}</button>`;
   }).join("")}</div>`;
 }
 
 function renderToday() {
-  const selectedDate = new Date(state.calendarMonth.getFullYear(), state.calendarMonth.getMonth(), state.calendarDay);
+  const selectedDate = keyToDate(state.selectedDate);
   const dateLabel = new Intl.DateTimeFormat("en", { weekday: "long", month: "long", day: "numeric" }).format(selectedDate);
   const monthLabelShort = new Intl.DateTimeFormat("en", { month: "short" }).format(selectedDate);
-  const dateKey = doseDateKey(state.calendarDay);
-  const doseMedications = state.meds.slice(0, 2);
+  const selectedKey = state.selectedDate;
+  const offset = Math.round((selectedDate - todayDate()) / 86400000);
+  const dayHeading = offset === 0 ? "Today" : offset === -1 ? "Yesterday" : offset === 1 ? "Tomorrow" : offset < 0 ? "Past day" : "Upcoming day";
+  const doseMedications = state.meds.slice(0, HOME_DOSE_MEDICATIONS);
   const personal = state.homeView === "personal";
   return `<section class="screen tabs-screen screen--today ${personal ? "screen--today-personal" : ""}">
     <header class="home-header">
       <div class="profile-row"><div class="profile-avatar">${asset(personal ? "avatar-personal" : "avatar")}</div>
         <div><div class="profile-name">User Name</div>${personal ? "" : `<div class="profile-subtitle">Accountability partner for<br>user partner name</div>`}</div>
         <div class="view-toggle" role="group" aria-label="Home view">
+          <span class="view-toggle__thumb" aria-hidden="true" style="transform:translateX(${personal ? VIEW_TOGGLE_TRAVEL : 0}px)"></span>
           <button class="view-toggle__option ${personal ? "" : "is-active"}" data-home-view="partner" aria-pressed="${!personal}" aria-label="Partner view">${asset("view-partner")}</button>
           <button class="view-toggle__option ${personal ? "is-active" : ""}" data-home-view="personal" aria-pressed="${personal}" aria-label="Personal view">${asset("view-personal")}</button>
         </div>
@@ -756,20 +860,20 @@ function renderToday() {
       ${renderWeekStrip()}
     </header>
     <div class="home-content">
-      <div class="home-page-title"><div class="today-heading">${personal ? "" : asset("home")}<span>Today</span></div><h1>${escapeHTML(dateLabel)}</h1></div>
+      <div class="home-page-title"><div class="today-heading">${personal ? "" : asset("home")}<span>${dayHeading}</span></div><h1>${escapeHTML(dateLabel)}</h1></div>
       ${DOSE_SCHEDULE.map(({ time, icon, label, period, personalIcon }) => {
         // Banner: dark ("selected") once this time of day has been reached, light before then.
-        const reached = isTimeReached(state.calendarDay, time);
+        const reached = isTimeReached(selectedKey, time);
         return `<section class="dose-time-group" aria-label="${escapeHTML(time)} doses">
         <div class="dose-time-heading ${reached ? "dose-time-heading--reached" : "dose-time-heading--upcoming"}">
           ${personal
             ? `<span class="dose-time-heading__period">${period}</span>${asset(personalIcon, "dose-time-heading__icon")}`
-            : `<span class="dose-time-heading__copy"><strong>${String(state.calendarDay).padStart(2, "0")}</strong><span>${monthLabelShort}, ${time.replace(" ", "")}</span></span>
+            : `<span class="dose-time-heading__copy"><strong>${String(selectedDate.getDate()).padStart(2, "0")}</strong><span>${monthLabelShort}, ${time.replace(" ", "")}</span></span>
           ${asset(icon, `dose-time-heading__icon dose-time-heading__icon--${label}`)}`}
         </div>
         <div class="dose-list">
           ${doseMedications.map((medication) => {
-            const doseKey = `${dateKey}:${time}:${medication.id}`;
+            const doseKey = `${selectedKey}:${time}:${medication.id}`;
             const taken = state.taken.has(doseKey);
             // A dose can be taken before its time (e.g. via the medication box); it still shows as taken.
             const status = taken ? "taken" : reached ? "missed" : "upcoming";
@@ -789,10 +893,10 @@ function renderToday() {
 
 // A confirmed box press marks the next untaken dose for today.
 function markNextDoseTakenFromBox() {
-  const dateKey = doseDateKey(PROTOTYPE_TODAY);
+  const key = todayKey();
   for (const { time } of DOSE_SCHEDULE) {
-    for (const medication of state.meds.slice(0, 2)) {
-      const doseKey = `${dateKey}:${time}:${medication.id}`;
+    for (const medication of state.meds.slice(0, HOME_DOSE_MEDICATIONS)) {
+      const doseKey = `${key}:${time}:${medication.id}`;
       if (!state.taken.has(doseKey)) {
         setDoseTaken(doseKey, true);
         render();
@@ -827,13 +931,18 @@ function calendarCells() {
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const values = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, index) => index + 1)];
   while (values.length % 7) values.push(null);
+  const runOutKeys = new Set(refillEvents().filter((event) => event.kind === "runout").map((event) => event.key));
   return values.map((day) => {
     if (!day) return `<span class="day-cell" aria-hidden="true"></span>`;
-    const selected = day === state.calendarDay && month.getMonth() === 9 && month.getFullYear() === 2026;
-    const today = day === 11 && month.getMonth() === 9 && month.getFullYear() === 2026;
-    const status = month.getMonth() === 9 && [1, 2, 4].includes(day) ? "taken" : month.getMonth() === 9 && day === 3 ? "warning" : "";
-    const event = month.getMonth() === 9 && [7, 14].includes(day);
-    return `<button class="day-cell ${selected ? "selected" : ""} ${today ? "today" : ""}" data-calendar-day="${day}" aria-pressed="${selected}">
+    const key = dateKey(new Date(month.getFullYear(), month.getMonth(), day));
+    const selected = key === state.selectedDate;
+    const today = key === todayKey();
+    // Past days show how the doses went, but only from the seeded history onward (older days have no data).
+    const dayState = dayStatus(key);
+    const hasHistory = key >= dateKey(addDays(todayDate(), -4));
+    const status = key < todayKey() && hasHistory ? (dayState === "taken" ? "taken" : "warning") : "";
+    const event = runOutKeys.has(key);
+    return `<button class="day-cell ${selected ? "selected" : ""} ${today ? "today" : ""}" data-calendar-day="${key}" aria-pressed="${selected}">
       <strong>${day}</strong>${status ? asset(status) : event ? `<span class="marker"></span>` : ""}
     </button>`;
   }).join("");
@@ -857,10 +966,7 @@ function renderCalendar() {
     </div>
     <article class="upcoming">
       <div class="upcoming-title">${asset("med-tab-calendar")}<span>Coming up</span></div>
-      <div class="event"><span class="event-icon">${asset("calendar-store")}</span><span class="event-copy"><strong>Wed, Oct 7</strong><span>Call pharmacy · Sertraline</span></span></div>
-      <div class="event"><span class="event-icon" style="background:#e7f1ab">${asset("calendar-doctor")}</span><span class="event-copy"><strong>Sun, Oct 11</strong><span>Concerta runs out · call doctor</span></span></div>
-      <div class="event"><span class="event-icon" style="background:#d0dcf2">${asset("calendar-tag")}</span><span class="event-copy"><strong>Wed, Oct 14</strong><span>Loestrin runs out · check stock</span></span></div>
-      <div class="event"><span class="event-icon">${asset("calendar-visit")}</span><span class="event-copy"><strong>Wed, Oct 28</strong><span>Dr. Patel visit</span></span></div>
+      ${refillEvents().slice(0, 4).map((event) => `<div class="event"><span class="event-icon" ${event.tint ? `style="background:${event.tint}"` : ""}>${asset(event.icon)}</span><span class="event-copy"><strong>${new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric" }).format(keyToDate(event.key))}</strong><span>${escapeHTML(event.text)}</span></span></div>`).join("")}
     </article>
     ${nav("calendar")}
   </section>`;
@@ -1288,7 +1394,8 @@ app.addEventListener("click", (event) => {
   if (target.matches("[data-action='to-refills']")) {
     if (SKIP_DETAILS_TO_HOME) {
       state.detailErrors = false;
-      state.calendarDay = PROTOTYPE_TODAY;
+      state.selectedDate = todayKey();
+      state.weekStripScroll = null;
       setScreen("today");
       return;
     }
@@ -1394,12 +1501,14 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (target.matches("[data-day]")) {
-    state.calendarDay = Number(target.dataset.day);
+    if (performance.now() < weekStripDrag.suppressClickUntil) return; // released a drag, not a tap
+    state.selectedDate = target.dataset.day;
     render();
     return;
   }
   if (target.matches("[data-calendar-day]")) {
-    state.calendarDay = Number(target.dataset.calendarDay);
+    state.selectedDate = target.dataset.calendarDay;
+    state.weekStripScroll = null; // re-centre the home strip on the newly picked day
     render();
     return;
   }
@@ -1414,8 +1523,9 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (target.matches("[data-home-view]")) {
-    state.homeView = target.dataset.homeView;
-    render();
+    // The click the browser fires right after a drag release shouldn't switch views a second time.
+    if (performance.now() < viewToggleDrag.suppressClickUntil) return;
+    switchHomeView(target.dataset.homeView);
     return;
   }
   if (target.matches("[data-dose-take]")) {
@@ -1464,6 +1574,33 @@ app.addEventListener("click", (event) => {
     return;
   }
 });
+
+app.addEventListener("pointerdown", (event) => {
+  const toggle = event.target.closest(".view-toggle");
+  if (!toggle || event.button !== 0) return;
+  const offset = state.homeView === "personal" ? VIEW_TOGGLE_TRAVEL : 0;
+  Object.assign(viewToggleDrag, { pointerId: event.pointerId, startX: event.clientX, startOffset: offset, offset, moved: false, suppressClickUntil: 0 });
+  toggle.setPointerCapture(event.pointerId);
+});
+
+app.addEventListener("pointermove", (event) => {
+  if (event.pointerId !== viewToggleDrag.pointerId) return;
+  const dx = event.clientX - viewToggleDrag.startX;
+  if (!viewToggleDrag.moved && Math.abs(dx) < 4) return;
+  viewToggleDrag.moved = true;
+  viewToggleDrag.offset = Math.max(0, Math.min(VIEW_TOGGLE_TRAVEL, viewToggleDrag.startOffset + dx));
+  setViewToggleThumb(viewToggleDrag.offset, false);
+});
+
+function endViewToggleDrag(event) {
+  if (event.pointerId !== viewToggleDrag.pointerId) return;
+  viewToggleDrag.pointerId = null;
+  if (!viewToggleDrag.moved) return; // a plain tap: the click handler switches views
+  if (event.type === "pointerup") viewToggleDrag.suppressClickUntil = performance.now() + 300;
+  switchHomeView(viewToggleDrag.offset > VIEW_TOGGLE_TRAVEL / 2 ? "personal" : "partner");
+}
+app.addEventListener("pointerup", endViewToggleDrag);
+app.addEventListener("pointercancel", endViewToggleDrag);
 
 render();
 startArduinoEvents();

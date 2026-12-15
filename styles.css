@@ -2958,15 +2958,39 @@ button {
 
 /* Home view toggle: partner (group) / personal (person). Figma 343:5238 and 386:2514 */
 .view-toggle {
+  position: relative;
   margin-left: auto;
   flex: none;
   display: flex;
+  touch-action: pan-y; /* horizontal drags move the thumb; vertical swipes still scroll */
+  user-select: none;
+  -webkit-user-select: none;
   gap: 2px;
   border-radius: 12px;
   background: #e1e7f5;
 }
 
+/* The white thumb that slides under the active option. */
+.view-toggle__thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 1px 2px rgb(54 76 132 / .12);
+  transition: transform .22s cubic-bezier(.3, .7, .2, 1);
+  pointer-events: none;
+}
+
+.view-toggle__thumb.is-dragging {
+  transition: none;
+}
+
 .view-toggle__option {
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
   width: 36px;
@@ -2974,22 +2998,27 @@ button {
   padding: 0;
   border: 0;
   border-radius: 12px;
-  background: #e1e7f5;
-  cursor: pointer;
+  background: transparent;
+  cursor: grab;
 }
 
 .view-toggle__option img {
   width: 24px;
   height: 24px;
   opacity: .5;
-}
-
-.view-toggle__option.is-active {
-  background: var(--paper);
+  transition: opacity .22s ease;
+  -webkit-user-drag: none;
 }
 
 .view-toggle__option.is-active img {
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-toggle__thumb,
+  .view-toggle__option img {
+    transition: none;
+  }
 }
 
 .view-toggle__option:focus-visible {
